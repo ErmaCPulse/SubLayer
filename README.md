@@ -1,0 +1,76 @@
+# SubLayer
+
+![SubLayer logo](logo.png)
+
+by ErmaC
+
+External subtitles (.srt, .ass, .sub) over the native Blu-ray / 4K UHD
+player on a jailbroken PS5.
+
+SubLayer is a single `.elf` payload. It reads the player's position from
+memory, picks the right subtitle line for that moment, and draws it over
+the picture — nothing else. It does not decode video, read the disc, or
+replace the player.
+
+## Status
+
+Pre-release, for testing.
+
+- Drawing, position reading and sync validated on firmware 11.00 with
+  video files from USB: subtitles are read from the pen and drawn over
+  the video.
+- Real Blu-ray / 4K disc playback is not yet validated on any firmware
+  (no disc-drive console was available during development).
+- Position detection also tries other jailbroken firmwares on a
+  best-effort basis; only 11.00 is confirmed working.
+- Target compatibility: firmware 1.00–14.42, USB, 4K UHD and Blu-ray discs.
+
+## Features
+
+- Subtitle formats: SRT, ASS and SUB (text).
+- Automatic sync with the playback position, with delay adjustable in
+  real time (+/- buttons in the browser menu) and fps correction
+  (e.g. 25 fps subtitles for a 23.976 fps film).
+- Appearance: text size, colour, outline, shadow, bold, max 2 lines,
+  bottom margin, optional background box.
+- Pick the subtitle from USB in the browser menu, with search by name.
+- The menu follows the console's language (7 languages: pt-PT, pt-BR,
+  en, es, fr, de, it), with manual choice in the menu.
+- QR card on screen (up to 6 seconds when the video starts) to open
+  the settings menu from your phone.
+
+## Requirements
+
+- A jailbroken PS5 (preferably with a disc drive).
+- Payload Manager to send the payload.
+- Kstuff or similar.
+- A USB stick or external drive with subtitle file(s).
+
+## Install
+
+1. Send `SubLayer-0.4c.elf` to the console with the Payload Manager, before starting the video and after running Kstuff.
+2. On startup, the app shows its name and a QR code in the top-right
+   corner for 6 seconds. Point your phone at it, or open
+   `http://<PS5-IP>:8081` in a browser on the same network.
+3. In the web menu, pick the active subtitle file.
+4. Start the disc in the native player. After startup, only the
+   subtitle is shown — no app name, no position, no footer.
+
+## Settings (web menu, port 8081)
+
+- **Status** — player detected, playing/paused, current time, active file.
+- **Subtitles** — subtitle files found on USB, active file.
+- **Sync** — manual delay in ms, and fps correction.
+- **Appearance** — text size, colour, outline, shadow, weight, background box.
+- **System** — overlay on/off, log, payload version.
+
+## Licence
+
+GPL-3.0 — see `LICENSE`. The overlay technique is based on onionHEN
+0.9.0, with additional reference to AniketosHEN; credits in
+`THIRD_PARTY_LICENSES.md`.
+
+## Disclaimer
+
+Use at your own risk. This is homebrew software, not affiliated with
+Sony or PlayStation. It is provided as-is, without warranty.
