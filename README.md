@@ -64,6 +64,21 @@ Pre-release, for testing.
 - **Appearance** — text size, colour, outline, shadow, weight, background box.
 - **System** — overlay on/off, log, payload version.
 
+## Testing & feedback
+
+SubLayer 0.4c is a pre-release. Drawing, position reading and sync are
+validated on firmware 11.00 with USB video files. Real Blu-ray / 4K disc
+playback is not yet validated on any firmware — please try it and report
+back.
+
+If something goes wrong, open an issue and attach the log:
+- in your browser, open `http://<PS5-IP>:8081/log` (the "Log" link in the
+  web menu), or
+- copy `/data/SubLayer/sublayer.log` from the console.
+
+Please also say which firmware, which disc type (Blu-ray / 4K UHD / USB
+video) and what happened.
+
 ## Licence
 
 GPL-3.0 — see `LICENSE`. The overlay technique is based on onionHEN
