@@ -62,6 +62,16 @@ Pre-release, for testing.
 4. Start the disc in the native player. After startup, only the
    subtitle is shown — no app name, no position, no footer.
 
+## Payload Manager source
+
+To install and update SubLayer from Payload Manager, add this
+repository as a source: in Payload Manager, go to Settings → Manage
+Sources → Add Source and paste
+
+`https://raw.githubusercontent.com/ErmaCPulse/SubLayer/main/payloads.json`
+
+The file is updated with every release.
+
 ## Settings (web menu, port 8081)
 
 - **Status** — player detected, playing/paused, current time, active file.
