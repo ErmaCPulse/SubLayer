@@ -73,6 +73,7 @@ typedef struct {
     int box_opacity;    /* 0..100 */
     int font_weight;    /* 400 (normal) ou 900 (negrito) — ver config.h */
     int text_effect;    /* 0..3 */
+    int brightness;     /* 10..100 (%); 0 = nao definido = 100 */
 } OverlayStyle;
 
 typedef struct {

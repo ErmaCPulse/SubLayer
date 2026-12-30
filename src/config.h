@@ -32,6 +32,7 @@ typedef struct {
     char position[16];   /* "bottom" ou "top" */
     int margin_bottom;   /* px, 0..400 */
     char text_color[16]; /* "#FFFFFF" */
+    int brightness;      /* brilho da legenda, 10..100 (%) */
     int box_enabled;     /* 0/1 */
     int box_opacity;     /* 0..100 */
     int qr_enabled;      /* cartao com QR quando um video comeca */

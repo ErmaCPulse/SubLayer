@@ -1,7 +1,7 @@
 /* SubLayer / SubLayer — escolha da cena do SceShellUI onde a
  * legenda se desenha.
  *
- * CORREÇÃO DE 27 DEZ 2026 (ErmaC): o overlay TEM de aparecer por cima
+ * CORREÇÃO DE 27 DEZ 2026: o overlay TEM de aparecer por cima
  * de vídeo. Só o AniketosHEN o conseguiu. O fps-monitor-panel e o
  * PrefBar NÃO aparecem por cima de vídeo — só se ativam com jogos —
  * porque se ligam à cena "Game" (LayerManager.FindContainerSceneByPath

@@ -245,9 +245,9 @@ static void handle_config_get(int fd) {
               c->font_weight, c->text_effect, c->position,
               c->margin_bottom);
     sb_json(&sb, c->text_color);
-    sb_printf(&sb, ",\"box_enabled\":%d,\"box_opacity\":%d,\"overlay_enabled\":%d,\"qr_enabled\":%d,"
+    sb_printf(&sb, ",\"box_enabled\":%d,\"box_opacity\":%d,\"brightness\":%d,\"overlay_enabled\":%d,\"qr_enabled\":%d,"
                    "\"ui_lang\":\"%s\",\"console_lang\":\"%s\",\"active_subtitle\":",
-              c->box_enabled, c->box_opacity, c->overlay_enabled, c->qr_enabled, c->ui_lang,
+              c->box_enabled, c->box_opacity, c->brightness, c->overlay_enabled, c->qr_enabled, c->ui_lang,
               g_console_lang);
     sb_json(&sb, c->active_subtitle);
     sb_put(&sb, "}");
@@ -329,6 +329,22 @@ static void save_config(void) {
                 g_ctx.config_path);
 }
 
+static void activate_and_reply(int fd, const char *name, const char *err) {
+    if (name) {
+        snprintf(g_ctx.cfg->active_subtitle, sizeof(g_ctx.cfg->active_subtitle),
+                 "%s", name);
+        int rc = webserver_reload_subs();
+        if (rc == SUBS_ERR_IMAGE) err = "image";
+        else if (rc < 0) err = "read";
+        else if (rc == 0 && g_ctx.subs->count == 0) err = "empty";
+        save_config();
+    }
+    StrBuf sb = {0};
+    sb_printf(&sb, "{\"ok\":%d,\"error\":\"%s\",\"cues\":%zu}",
+              err ? 0 : 1, err ? err : "", g_ctx.subs->count);
+    sb_send(fd, &sb);
+}
+
 /* Escolher legenda: "path" (pen/disco: copia e ativa) ou "name" (ja na
  * consola). Um so pedido trata de tudo. */
 static void handle_select(int fd, char *body) {
@@ -353,19 +369,40 @@ static void handle_select(int fd, char *body) {
     } else {
         err = "request";
     }
-    if (name) {
-        snprintf(g_ctx.cfg->active_subtitle, sizeof(g_ctx.cfg->active_subtitle),
-                 "%s", name);
-        int rc = webserver_reload_subs();
-        if (rc == SUBS_ERR_IMAGE) err = "image";
-        else if (rc < 0) err = "read";
-        else if (rc == 0 && g_ctx.subs->count == 0) err = "empty";
-        save_config();
+    activate_and_reply(fd, name, err);
+}
+
+/* Nome de ficheiro seguro: sem pastas nem caracteres de controlo, com
+ * extensao de legenda. */
+static int upload_name_ok(const char *n) {
+    size_t l = strlen(n);
+    if (!l || l > 200 || n[0] == '.') return 0;
+    for (const char *p = n; *p; p++)
+        if ((unsigned char)*p < 0x20 || strchr("/\\:*?\"<>|", *p)) return 0;
+    return subs_has_ext(n);
+}
+
+/* Legenda enviada pelo browser (pesquisa na Internet ou ficheiro do
+ * telemovel): grava em subs_dir e activa-a. Corpo = bytes do ficheiro. */
+static void handle_upload(int fd, const char *query, const char *data,
+                          size_t len) {
+    char name[256] = "", path[SUBLAYER_MAX_PATH + 256];
+    if (!strncmp(query, "name=", 5)) url_decode(name, query + 5, sizeof(name));
+    if (!data || !len || !upload_name_ok(name)) {
+        activate_and_reply(fd, NULL, "request");
+        return;
     }
-    StrBuf sb = {0};
-    sb_printf(&sb, "{\"ok\":%d,\"error\":\"%s\",\"cues\":%zu}",
-              err ? 0 : 1, err ? err : "", g_ctx.subs->count);
-    sb_send(fd, &sb);
+    snprintf(path, sizeof(path), "%s/%s", g_ctx.cfg->subs_dir, name);
+    FILE *f = fopen(path, "wb");
+    int ok = f && fwrite(data, 1, len, f) == len;
+    if (f && fclose(f) != 0) ok = 0;
+    if (!ok) {
+        if (f) remove(path);
+        activate_and_reply(fd, NULL, "copy");
+        return;
+    }
+    log_msg("[subs] recebida do browser: %s (%zu bytes)", name, len);
+    activate_and_reply(fd, name, NULL);
 }
 
 static void handle_log(int fd, const char *log_path) {
@@ -426,6 +463,8 @@ static void handle_reset(int fd) {
     handle_config_get(fd);
 }
 
+#define SUBLAYER_MAX_UPLOAD (2 * 1024 * 1024)
+
 static void handle_client(int fd) {
     char req[16384];
     ssize_t n = recv(fd, req, sizeof(req) - 1, 0);
@@ -441,6 +480,29 @@ static void handle_client(int fd) {
     if (cl) content_len = strtol(cl + 15, NULL, 10);
     char body[4096];
     size_t body_len = 0;
+
+    /* Upload de legenda: corpo grande e binario, tratado a parte. */
+    if (hdr_end && !strcmp(method, "POST") &&
+        !strncmp(path, "/api/upload?", 12)) {
+        char *data = NULL;
+        size_t got = 0;
+        if (content_len > 0 && content_len <= SUBLAYER_MAX_UPLOAD)
+            data = malloc((size_t)content_len);
+        if (data) {
+            got = (size_t)n - (size_t)(hdr_end + 4 - req);
+            if (got > (size_t)content_len) got = (size_t)content_len;
+            memcpy(data, hdr_end + 4, got);
+            while (got < (size_t)content_len) {
+                ssize_t r = recv(fd, data + got, (size_t)content_len - got, 0);
+                if (r <= 0) break;
+                got += (size_t)r;
+            }
+        }
+        handle_upload(fd, path + 12,
+                      got == (size_t)content_len ? data : NULL, got);
+        free(data);
+        return;
+    }
     if (hdr_end && content_len > 0 && content_len < (long)sizeof(body)) {
         size_t have = (size_t)n - (size_t)(hdr_end + 4 - req);
         if (have > (size_t)content_len) have = (size_t)content_len;

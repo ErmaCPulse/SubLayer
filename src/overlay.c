@@ -37,6 +37,19 @@ static int g_shellui_pid = -1;
 static ShelluiInjectState g_inject;
 static unsigned long long g_ipc_seq = 0;
 
+/* Brilho da legenda: escurece a cor do texto "#RRGGBB" (o contorno e a
+ * sombra sao pretos, nao mudam). Em HDR o branco do ecra de sistema pode
+ * ficar demasiado forte; baixar o RGB reduz-lhe a luminancia. Feito aqui
+ * para o modulo do ShellUI nao precisar de mudar. */
+static void ov_scale_color(char *hex, int percent) {
+    unsigned r, g, b;
+    if (percent <= 0 || percent >= 100) return;
+    if (percent < 10) percent = 10;
+    if (sscanf(hex, "#%2x%2x%2x", &r, &g, &b) != 3) return;
+    snprintf(hex, 8, "#%02X%02X%02X", (r * percent + 50) / 100,
+             (g * percent + 50) / 100, (b * percent + 50) / 100);
+}
+
 /* Publica a legenda ativa no ficheiro de IPC para o módulo do
  * ShellUI. Devolve 0 se ok. */
 static int ov_publish_ipc(const char *text, const OverlayStyle *style,
@@ -55,6 +68,7 @@ static int ov_publish_ipc(const char *text, const OverlayStyle *style,
     cue.position_bottom = style ? style->position_bottom : 1;
     snprintf(cue.text_color, sizeof(cue.text_color), "%s",
              (style && style->text_color[0]) ? style->text_color : "#FFFFFF");
+    ov_scale_color(cue.text_color, style ? style->brightness : 100);
     cue.qr = g_qr;
     if (text) snprintf(cue.text, sizeof(cue.text), "%s", text);
     return shellui_ipc_write(&cue);

@@ -332,6 +332,7 @@ int main(int argc, char **argv) {
         style.box_opacity = cfg.box_opacity;
         style.font_weight = cfg.font_weight;
         style.text_effect = cfg.text_effect;
+        style.brightness = cfg.brightness;
 
         /* Cartao QR: 6 s quando um video comeca. Uma nova fixacao a meio do
          * mesmo filme (recuar, por exemplo) nao o repete durante 10 min. */

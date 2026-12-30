@@ -10,7 +10,7 @@
  * Os offsets do SceShellUI continuam a 0 em todos os perfis, e a
  * 14.42 (consola-alvo, com disco) ainda NÃO tem a posição validada.
  *
- * 11.00 — VALIDADO a 27 dez 2026 por ErmaC, na PS5 11.00, com vídeo
+ * 11.00 — VALIDADO a 27 dez 2026, na PS5 11.00, com vídeo
  * MP4 (Big Buck Bunny) via PS5Debug Studio:
  *   processo do leitor: SceMediaCoreServer (PID 65 na sessão de teste)
  *   formato da posição: Double (64 bits, little-endian), em segundos

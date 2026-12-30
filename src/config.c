@@ -22,6 +22,7 @@ void config_defaults(SubConfig *cfg) {
     snprintf(cfg->text_color, sizeof(cfg->text_color), "#FFFFFF");
     cfg->box_enabled = 0;     /* sem fundo por omissão — só texto */
     cfg->box_opacity = 60;
+    cfg->brightness = 100;
     cfg->overlay_enabled = 1;
     cfg->qr_enabled = 1;
     cfg->port = SUBLAYER_DEFAULT_PORT;
@@ -158,6 +159,8 @@ int config_load(const char *path, SubConfig *cfg) {
     if (json_get_string(json, "text_color", sv, sizeof(sv)) == 0 && sv[0] == '#' && strlen(sv) == 7)
         snprintf(cfg->text_color, sizeof(cfg->text_color), "%s", sv);
     if (json_get_bool(json, "box_enabled", &iv) == 0) cfg->box_enabled = iv ? 1 : 0;
+    if (json_get_int(json, "brightness", &iv) == 0 && iv >= 10 && iv <= 100)
+        cfg->brightness = iv;
     if (json_get_int(json, "box_opacity", &iv) == 0 && iv >= 0 && iv <= 100)
         cfg->box_opacity = iv;
     if (json_get_bool(json, "qr_enabled", &iv) == 0) cfg->qr_enabled = iv ? 1 : 0;
@@ -195,6 +198,7 @@ int config_save(const char *path, const SubConfig *cfg) {
     fprintf(f, "  \"text_color\": \"%s\",\n", cfg->text_color);
     fprintf(f, "  \"box_enabled\": %s,\n", cfg->box_enabled ? "true" : "false");
     fprintf(f, "  \"box_opacity\": %d,\n", cfg->box_opacity);
+    fprintf(f, "  \"brightness\": %d,\n", cfg->brightness);
     fprintf(f, "  \"overlay_enabled\": %s,\n", cfg->overlay_enabled ? "true" : "false");
     fprintf(f, "  \"qr_enabled\": %s,\n", cfg->qr_enabled ? "true" : "false");
     fprintf(f, "  \"port\": %d,\n", cfg->port);
@@ -269,6 +273,11 @@ int config_set_field(SubConfig *cfg, const char *key, const char *value) {
     }
     if (strcmp(key, "box_enabled") == 0) {
         cfg->box_enabled = (strcmp(value, "1") == 0 || strcmp(value, "true") == 0) ? 1 : 0; return 0;
+    }
+    if (strcmp(key, "brightness") == 0) {
+        iv = strtol(value, &end, 10);
+        if (end == value || iv < 10 || iv > 100) return -1;
+        cfg->brightness = (int)iv; return 0;
     }
     if (strcmp(key, "box_opacity") == 0) {
         iv = strtol(value, &end, 10);

@@ -330,6 +330,13 @@ static void test_overlay(void) {
     st.font_size = 5;
     st.margin_bottom = -10;
     st.box_opacity = 150;
+    {
+        SubConfig bc;
+        config_defaults(&bc);
+        CHECK(bc.brightness == 100, "brilho por omissao 100");
+        CHECK(config_set_field(&bc, "brightness", "50") == 0 && bc.brightness == 50, "brilho 50 aceite");
+        CHECK(config_set_field(&bc, "brightness", "5") != 0 && config_set_field(&bc, "brightness", "101") != 0, "brilho fora de 10..100 recusado");
+    }
     CHECK(ov_validate_style(&st) == 1, "estilo fora dos limites é corrigido");
     CHECK(st.font_size == 14 && st.margin_bottom == 0 && st.box_opacity == 100,
           "clamping: fonte 14, margem 0, opacidade 100");
@@ -1203,6 +1210,30 @@ static void test_datadirs(void) {
 
 /* ---------- servidor web (instrumentado 27 dez 2026) ---------- */
 
+static void upload_req(const char *name, const char *body, char *out, size_t cap) {
+    out[0] = '\0';
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in a;
+    memset(&a, 0, sizeof(a));
+    a.sin_family = AF_INET;
+    a.sin_port = htons(18081);
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    char req[1024];
+    int len = snprintf(req, sizeof(req),
+        "POST /api/upload?name=%s HTTP/1.1\r\nContent-Length: %zu\r\n\r\n%s",
+        name, strlen(body), body);
+    if (connect(fd, (struct sockaddr *)&a, sizeof(a)) == 0 &&
+        send(fd, req, (size_t)len, 0) == len) {
+        webserver_poll();
+        size_t total = 0;
+        ssize_t n;
+        while (total < cap - 1 && (n = recv(fd, out + total, cap - 1 - total, 0)) > 0)
+            total += (size_t)n;
+        out[total] = '\0';
+    }
+    close(fd);
+}
+
 static void test_webserver_start(void) {
     printf("[webserver arranque]\\n");
     /* O webserver_start() instrumentado regista cada passo no log e
@@ -1256,6 +1287,18 @@ static void test_webserver_start(void) {
         CHECK(strstr(buf, "active_subtitle") != NULL, "resposta traz active_subtitle");
     }
     close(fd);
+    /* Upload de legenda pelo browser. */
+    const char *srt = "1\n00:00:01,000 --> 00:00:02,000\nOla\n";
+    char resp[2048];
+    upload_req("Filme%20Teste.pt.srt", srt, resp, sizeof(resp));
+    CHECK(strstr(resp, "\"ok\":1") != NULL, "upload aceite e legenda carregada");
+    CHECK(strcmp(cfg.active_subtitle, "Filme Teste.pt.srt") == 0, "upload fica activa");
+    CHECK(access("/tmp/sublayer_test_web/subs/Filme Teste.pt.srt", F_OK) == 0, "upload gravado em subs_dir");
+    upload_req("..%2Ffora.srt", srt, resp, sizeof(resp));
+    CHECK(strstr(resp, "\"ok\":0") != NULL, "upload com caminho recusado");
+    CHECK(access("/tmp/sublayer_test_web/fora.srt", F_OK) != 0, "nada escrito fora de subs_dir");
+    upload_req("virus.elf", srt, resp, sizeof(resp));
+    CHECK(strstr(resp, "\"ok\":0") != NULL, "upload sem extensao de legenda recusado");
     webserver_stop();
     CHECK(webserver_poll() == -1, "webserver_poll depois de parar devolve -1");
     log_close();

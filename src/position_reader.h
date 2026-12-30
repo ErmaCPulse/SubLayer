@@ -10,7 +10,7 @@
  * nativo. Não é um fallback, é a fonte principal. Sem posição, o
  * overlay mostra "sem posição" e nunca se inventa um relógio próprio.
  *
- * DESCOBERTA VALIDADA (27 dez 2026, tarde, por ErmaC na PS5 11.00,
+ * DESCOBERTA VALIDADA (27 dez 2026, tarde, na PS5 11.00,
  * vídeo MP4 Big Buck Bunny, via PS5Debug Studio, porta 744):
  *   processo: SceMediaCoreServer (PID 65 na sessão de teste; o PID muda)
  *   formato: Double (64 bits, little-endian), em segundos

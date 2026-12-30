@@ -35,18 +35,7 @@ texto completo da GNU General Public License v3).
   `Application.Update`, guarda anti-crash (3 falhas seguidas).
 - O que NÃO foi feito: **nenhum ficheiro do fps-monitor-panel foi
   copiado, compilado, importado ou movido para este projeto**. O
-  repositório foi clonado para
-  `third_party/fps-monitor-panel/` apenas para leitura, e o conteúdo
-  clonado falhou uma verificação de risco de execução do sistema —
-  por isso não foi executado, compilado, importado nem copiado para
-  `src/`. O código do SubLayer foi escrito de raiz, a partir da
-  leitura em texto do mecanismo. Os nomes de API e de métodos PUI
-  usados são identificadores públicos.
-- Nota de correção (27 de dezembro de 2026): o modelo do
-  fps-monitor **não serve sozinho** para este projeto, porque se liga
-  à cena "Game" e só aparece por cima de jogos — não por cima de
-  vídeo. A fonte principal passou a ser o AniketosHEN (ver §1), e a
-  legenda liga-se primeiro à cena "Home" (ver `src/shellui_scene.c`).
+  repositório foi consultado apenas para leitura.
 
 ### 3. ps5-payload-sdk
 - Origem: https://github.com/ps5-payload-dev/sdk
@@ -56,31 +45,21 @@ texto completo da GNU General Public License v3).
   `kernel_mprotect`, `mdbg_copyout`, `nid_encode`, ptrace).
   Nenhum ficheiro do SDK foi copiado para o projeto.
 
-### 4. Projetos de referência (sem código usado)
+### 4. QR Code generator library — CÓDIGO INCLUÍDO
+- Origem: https://www.nayuki.io/page/qr-code-generator-library
+- Licença: **MIT**, Copyright (c) Project Nayuki
+- Incluído sem alterações em `third_party/qrcodegen/`; o aviso de
+  copyright e a licença estão no cabeçalho dos ficheiros.
+
+### 5. SubDL — serviço externo
+- https://subdl.com — usado pela interface do browser para pesquisar e
+  descarregar legendas, com a chave de cada utilizador. Sem código incluído.
+
+### 6. Projetos de referência (sem código usado)
 - OnionHEN (GPL-3.0-or-later) e etaHEN (GPL-3.0-or-later): linhagem
   do AniketosHEN; o mecanismo de injeção tem origem neles.
 - PrefBar: overlay de desempenho; usado só como teste na consola
   (não aparece por cima de vídeo — ver ESPECIFICACAO-v1.md).
-
-## O que mudou em relação às fontes
-
-- Só a parte de **injeção + desenho no ShellUI** foi aproveitada
-  (como mecanismo). Não há dependência de HEN, nem código de
-  FPS/temperaturas, nem código de menus de HEN.
-- O módulo desenha **só legendas**: Label + Panel semi-transparente
-  em baixo ao centro, só a legenda depois do arranque, sempre ativo
-  (não ativado por jogos).
-- A cena é **Home primeiro, Game depois** (o fps-monitor usa só
-  Game) — é a correção que faz o overlay aparecer por cima de vídeo.
-- O detour de `Application.Update` é **mínimo e fail-closed**: só
-  prólogos reconhecidos são patchados; qualquer outro prólogo é
-  recusado. Não foi copiado nenhum descodificador de instruções.
-- A comunicação payload <-> módulo é por **ficheiro JSON**
-  (`src/shellui_ipc.c`), não pelo IPC dos projetos de origem.
-- Os símbolos externos são resolvidos **por nome** em tempo de
-  execução, por firmware (11.00 primeiro; 14.42 depois), sem
-  endereços fixos — ver `src/shellui_symbols.c`. Nenhum símbolo
-  está validado até ao primeiro teste na consola.
 
 ## Licença do projeto
 

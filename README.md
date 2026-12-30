@@ -18,9 +18,12 @@ Pre-release, for testing.
 
 - Drawing, position reading and sync validated on firmware 11.00 with
   video files from USB: subtitles are read from the pen and drawn over
-  the video.
+  the video. Subtitle choice, SubDL download, subtitle brightness and
+  manual file upload from the phone also validated on 11.00
+  (30 December 2026).
 - Real Blu-ray / 4K disc playback is not yet validated on any firmware
-  (no disc-drive console was available during development).
+  (no disc-drive console was available during development). The
+  brightness effect on an HDR disc is also unvalidated.
 - Position detection also tries other jailbroken firmwares on a
   best-effort basis; only 11.00 is confirmed working.
 - Target compatibility: firmware 1.00–14.42, USB, 4K UHD and Blu-ray discs.
@@ -31,8 +34,11 @@ Pre-release, for testing.
 - Automatic sync with the playback position, with delay adjustable in
   real time (+/- buttons in the browser menu) and fps correction
   (e.g. 25 fps subtitles for a 23.976 fps film).
-- Appearance: text size, colour, outline, shadow, bold, max 2 lines,
-  bottom margin, optional background box.
+- Search for subtitles on the internet via SubDL (with your own free
+  API key), or upload a subtitle file (or .zip) from your phone or PC.
+- Appearance: text size, colour, outline, shadow, normal/extra-bold,
+  position (top/bottom), max 2 lines, bottom margin, optional
+  background box, subtitle brightness (10–100%, useful for HDR films).
 - Pick the subtitle from USB in the browser menu, with search by name.
 - The menu follows the console's language (7 languages: pt-PT, pt-BR,
   en, es, fr, de, it), with manual choice in the menu.
@@ -48,7 +54,7 @@ Pre-release, for testing.
 
 ## Install
 
-1. Send `SubLayer-0.4c.elf` to the console with the Payload Manager, before starting the video and after running Kstuff.
+1. Send `SubLayer-0.5.elf` to the console with the Payload Manager, before starting the video and after running Kstuff.
 2. On startup, the app shows its name and a QR code in the top-right
    corner for 6 seconds. Point your phone at it, or open
    `http://<PS5-IP>:8081` in a browser on the same network.
@@ -66,7 +72,7 @@ Pre-release, for testing.
 
 ## Testing & feedback
 
-SubLayer 0.4c is a pre-release. Drawing, position reading and sync are
+SubLayer 0.5 is a pre-release. Drawing, position reading and sync are
 validated on firmware 11.00 with USB video files. Real Blu-ray / 4K disc
 playback is not yet validated on any firmware — please try it and report
 back.
@@ -82,7 +88,8 @@ video) and what happened.
 ## Licence
 
 GPL-3.0 — see `LICENSE`. The overlay technique is based on onionHEN
-0.9.0, with additional reference to AniketosHEN; credits in
+0.9.0, with additional reference to AniketosHEN and fps-monitor-panel;
+SubDL is used for internet subtitle search. Full credits in
 `THIRD_PARTY_LICENSES.md`.
 
 ## Disclaimer
