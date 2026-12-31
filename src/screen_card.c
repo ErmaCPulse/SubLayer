@@ -76,12 +76,13 @@ int screen_card_build(const char *url, const char *lang, char *out, size_t n) {
      * ecrã (os widgets do sistema não o conseguem desenhar em
      * resolução máxima) e o nome sozinho fica nítido. "Sub" (branco)
      * e "Layer" (ciano) lado a lado, como uma só palavra, centrados
-     * no cartão. Bloco com a mesma proporção de antes (só sem o
-     * espaço do ícone à esquerda), a 70% do tamanho original. */
+     * no cartão. "Layer" é mais largo que "Sub", por isso a junção
+     * fica à direita do meio: metade da diferença das larguras a 35
+     * (cerca de 65 e 93). */
     {
-        int block_w = 216, left = (CARD_W - block_w) / 2;
-        put(&o, "T %d 18 76 35 2 ffffffff Sub\n", left);
-        put(&o, "T %d 18 140 35 0 1fd0f5ff Layer\n", left + 76);
+        int join = CARD_W / 2 - (93 - 65) / 2;
+        put(&o, "T %d 18 100 35 2 ffffffff Sub\n", join - 100);
+        put(&o, "T %d 18 140 35 0 1fd0f5ff Layer\n", join);
     }
 
     /* QR: fundo branco com margem, um retangulo por sequencia de modulos.

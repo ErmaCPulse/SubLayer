@@ -4,7 +4,7 @@
 /* SubLayer PS5 — definições comuns (host e PS5).
  * Nada aqui depende da consola. */
 
-#define SUBLAYER_VERSION "0.5"
+#define SUBLAYER_VERSION "0.6d"
 #define SUBLAYER_DEFAULT_PORT 8081
 #define SUBLAYER_ELFLOADER_PORT 9021
 

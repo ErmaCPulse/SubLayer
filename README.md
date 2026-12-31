@@ -20,7 +20,8 @@ Pre-release, for testing.
   video files from USB: subtitles are read from the pen and drawn over
   the video. Subtitle choice, SubDL download, subtitle brightness and
   manual file upload from the phone also validated on 11.00
-  (30 December 2026).
+  (30 December 2026). The home-screen shortcut with the 4K background
+  and QR card also validated on 11.00 (30 December 2026).
 - Real Blu-ray / 4K disc playback is not yet validated on any firmware
   (no disc-drive console was available during development). The
   brightness effect on an HDR disc is also unvalidated.
@@ -44,6 +45,8 @@ Pre-release, for testing.
   en, es, fr, de, it), with manual choice in the menu.
 - QR card on screen (up to 6 seconds when the video starts) to open
   the settings menu from your phone.
+- Home-screen shortcut with the logo and a 4K background with a QR code
+  to open the settings menu.
 
 ## Requirements
 
@@ -54,7 +57,7 @@ Pre-release, for testing.
 
 ## Install
 
-1. Send `SubLayer-0.5.elf` to the console with the Payload Manager, before starting the video and after running Kstuff.
+1. Send `SubLayer-0.6d.elf` to the console with the Payload Manager, before starting the video and after running Kstuff.
 2. On startup, the app shows its name and a QR code in the top-right
    corner for 6 seconds. Point your phone at it, or open
    `http://<PS5-IP>:8081` in a browser on the same network.
@@ -82,7 +85,7 @@ The file is updated with every release.
 
 ## Testing & feedback
 
-SubLayer 0.5 is a pre-release. Drawing, position reading and sync are
+SubLayer 0.6d is a pre-release. Drawing, position reading and sync are
 validated on firmware 11.00 with USB video files. Real Blu-ray / 4K disc
 playback is not yet validated on any firmware — please try it and report
 back.
@@ -99,7 +102,8 @@ video) and what happened.
 
 GPL-3.0 — see `LICENSE`. The overlay technique is based on onionHEN
 0.9.0, with additional reference to AniketosHEN and fps-monitor-panel;
-SubDL is used for internet subtitle search. Full credits in
+SubDL is used for internet subtitle search; the home-screen shortcut
+technique follows websrv and ps5-payload-manager. Full credits in
 `THIRD_PARTY_LICENSES.md`.
 
 ## Disclaimer

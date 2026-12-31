@@ -55,7 +55,11 @@ texto completo da GNU General Public License v3).
 - https://subdl.com — usado pela interface do browser para pesquisar e
   descarregar legendas, com a chave de cada utilizador. Sem código incluído.
 
-### 6. Projetos de referência (sem código usado)
+### 6. Atalho no ecrã inicial — referência
+- A técnica usada em `src/home_icon.c` segue a do ps5-payload-dev/websrv e do
+  itsPLK/ps5-payload-manager (GPL-3.0). Código reescrito para o SubLayer.
+
+### 7. Projetos de referência (sem código usado)
 - OnionHEN (GPL-3.0-or-later) e etaHEN (GPL-3.0-or-later): linhagem
   do AniketosHEN; o mecanismo de injeção tem origem neles.
 - PrefBar: overlay de desempenho; usado só como teste na consola

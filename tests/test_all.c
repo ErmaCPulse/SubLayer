@@ -15,6 +15,8 @@
 #include "../src/config.h"
 #include "../src/datadirs.h"
 #include "../src/firmware.h"
+#include "../src/home_bg.h"
+#include "../src/home_icon.h"
 #include "../src/log.h"
 #include "../src/overlay.h"
 #include "../src/position_reader.h"
@@ -1305,6 +1307,73 @@ static void test_webserver_start(void) {
     system("rm -rf /tmp/sublayer_test_web");
 }
 
+static int g_reg_calls, g_reg_rc;
+static int fake_register(const char *id, const char *parent) {
+    g_reg_calls++;
+    CHECK(!strcmp(id, HOME_ICON_TITLE_ID), "registo com o title id certo");
+    CHECK(parent[0] == '/', "registo com a pasta-pai");
+    return g_reg_rc;
+}
+
+static void test_home_icon(void) {
+    const char *parent = "/tmp/sublayer_test_icon/", *state = "/tmp/sublayer_test_icon/state";
+    const char *param = "/tmp/sublayer_test_icon/SBLY00001/sce_sys/param.json";
+    const char *icon = "/tmp/sublayer_test_icon/SBLY00001/sce_sys/icon0.png";
+    char json[512];
+    system("rm -rf /tmp/sublayer_test_icon && mkdir -p /tmp/sublayer_test_icon");
+    CHECK(home_icon_param_json(8081, json, sizeof(json)) > 0, "param.json gerado");
+    CHECK(strstr(json, "\"deeplinkUri\": \"http://127.0.0.1:8081/\"") != NULL, "atalho aponta para o menu local");
+    CHECK(home_icon_param_json(8081, json, 20) == -1, "param.json sem espaco falha");
+    g_reg_calls = 0; g_reg_rc = 0;
+    CHECK(home_icon_install(parent, NULL, state, 8081, NULL, 0, fake_register) == HOME_ICON_INSTALLED, "instala");
+    CHECK(access(param, F_OK) == 0 && access(icon, F_OK) == 0, "ficheiros do atalho escritos");
+    CHECK(home_icon_install(parent, NULL, state, 8081, NULL, 0, fake_register) == HOME_ICON_UNCHANGED, "nao repete");
+    CHECK(g_reg_calls == 1, "um so registo");
+    remove(icon);
+    CHECK(home_icon_install(parent, NULL, state, 8081, NULL, 0, fake_register) == HOME_ICON_INSTALLED, "repoe atalho apagado");
+    CHECK(home_icon_install(parent, NULL, state, 9000, NULL, 0, fake_register) == HOME_ICON_INSTALLED, "porta nova atualiza");
+    g_reg_rc = -5;
+    CHECK(home_icon_install(parent, NULL, state, 8081, NULL, 0, fake_register) == HOME_ICON_FAILED, "erro do registo");
+    CHECK(access(state, F_OK) != 0, "erro permite nova tentativa");
+    g_reg_rc = 0;
+    CHECK(home_icon_install(parent, NULL, state, 8081, NULL, 0, fake_register) == HOME_ICON_INSTALLED, "tenta de novo");
+    /* simular um registo que nunca voltou: "ok <hash>" -> "pending <hash>" */
+    char st[64] = "", pend[64];
+    FILE *f = fopen(state, "r");
+    if (f) { if (!fgets(st, sizeof(st), f)) st[0] = 0; fclose(f); }
+    snprintf(pend, sizeof(pend), "pending %s", strlen(st) > 3 ? st + 3 : "");
+    f = fopen(state, "w");
+    if (f) { fputs(pend, f); fclose(f); }
+    g_reg_calls = 0;
+    CHECK(home_icon_install(parent, NULL, state, 8081, NULL, 0, fake_register) == HOME_ICON_SKIPPED, "tentativa pendente nao se repete");
+    CHECK(g_reg_calls == 0, "sem registo quando pendente");
+    CHECK(home_icon_install("/proc/nao/existe/", NULL, "/proc/nao/state", 8081, NULL, 0, fake_register) == HOME_ICON_FAILED, "sem escrita nao regista");
+    /* fundo 4K: PNG valido, muda com o endereco e e copiado para appmeta */
+    unsigned char *a = NULL, *b = NULL;
+    size_t an = 0, bn = 0;
+    CHECK(home_bg_dds("http://192.168.1.50:8081", &a, &an) == 0, "fundo gerado");
+    CHECK(home_bg_dds("http://192.168.1.51:8081", &b, &bn) == 0, "segundo fundo gerado");
+    CHECK(a && an == 8294548 && !memcmp(a, "DDS ", 4) && !memcmp(a + 84, "DX10", 4) &&
+          a[128] == 98, "DDS BC7");
+    CHECK(a && a[12] == 0x70 && a[13] == 0x08 && a[16] == 0x00 && a[17] == 0x0F, "3840x2160");
+    CHECK(a && b && (an != bn || memcmp(a, b, an)), "o QR muda com o endereco");
+    system("mkdir -p /tmp/sublayer_test_icon/meta/SBLY00001");
+    CHECK(home_icon_install(parent, "/tmp/sublayer_test_icon/meta/", state, 8081, a, an,
+                            fake_register) == HOME_ICON_INSTALLED, "instala com fundo");
+    CHECK(access("/tmp/sublayer_test_icon/SBLY00001/sce_sys/pic0.dds", F_OK) == 0, "pic0 escrito");
+    CHECK(access("/tmp/sublayer_test_icon/meta/SBLY00001/pic0.dds", F_OK) == 0, "pic0 copiado para appmeta");
+    CHECK(home_icon_install(parent, NULL, state, 8081, a, an, fake_register) == HOME_ICON_UNCHANGED,
+          "fundo igual nao repete");
+    CHECK(home_icon_install(parent, NULL, state, 8081, b, bn, fake_register) == HOME_ICON_INSTALLED,
+          "endereco novo atualiza o fundo");
+    FILE *g = fopen("/tmp/sublayer_bg_test.dds", "wb");
+    if (g && a) fwrite(a, 1, an, g);
+    if (g) fclose(g);
+    free(a);
+    free(b);
+    system("rm -rf /tmp/sublayer_test_icon");
+}
+
 int main(void) {
     printf("SubLayer — testes unitários\n");
     test_srt_basico();
@@ -1330,6 +1399,7 @@ int main(void) {
     test_subs_formats();
     test_screen_card();
     test_datadirs();
+    test_home_icon();
     test_webserver_start();
     printf("\nResultado: %d PASS, %d FAIL\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

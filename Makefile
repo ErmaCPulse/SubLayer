@@ -17,7 +17,7 @@ CPPFLAGS ?= -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200809L
 
 SRC_CORE = src/log.c src/config.c src/srt.c src/subs_formats.c src/screen_card.c third_party/qrcodegen/qrcodegen.c src/sync.c src/firmware.c \
            src/position_reader.c src/overlay.c src/ps5_proc.c src/subs_import.c \
-           src/datadirs.c \
+           src/datadirs.c src/home_icon.c src/home_bg.c \
            src/shellui_ipc.c src/shellui_scene.c src/shellui_detour.c \
            src/shellui_symbols.c src/shellui_inject.c
 SRC_HOST = $(SRC_CORE) src/webserver.c src/main.c
@@ -32,7 +32,7 @@ BUILD_DIR = build/host
 
 all: host
 
-src/web_assets.h: src/web/index.html src/web/logo.png tools/embed.py
+src/web_assets.h: src/web/index.html src/web/logo.png assets/icon0.png assets/logo_bc7.bin assets/logo_bc7.txt tools/embed.py
 	python3 tools/embed.py
 
 host: $(BUILD_DIR)/sublayer $(BUILD_DIR)/test_all
@@ -103,10 +103,10 @@ ps5: src/web_assets.h
 	python3 -c "import sys; d=open('build/ps5/sublayer_shellui.elf','rb').read(); out=['/* Gerado pelo Makefile a partir de build/ps5/sublayer_shellui.elf — nao editar. */','unsigned char shellui_module_embedded[] = {'] + [','.join(str(b) for b in d[i:i+16])+',' for i in range(0,len(d),16)] + ['};','unsigned int shellui_module_embedded_len = %d;' % len(d)]; open('build/ps5/shellui_module_embedded.h','w').write('\n'.join(out)+'\n')"; \
 	cp build/ps5/shellui_module_embedded.h src/shellui_module_embedded.h; \
 	"$$SDK/bin/prospero-clang" -std=c11 -Wall -O2 -DSUBLAYER_PS5 -DSUBLAYER_BUILD_ID=$${BID}ULL \
-	  -Isrc -o build/ps5/SubLayer.elf -lSceSystemService \
+	  -Isrc -o build/ps5/SubLayer.elf -lSceSystemService -lSceAppInstUtil \
 	  src/log.c src/config.c src/srt.c src/subs_formats.c src/screen_card.c third_party/qrcodegen/qrcodegen.c src/sync.c src/firmware.c \
 	  src/position_reader.c src/overlay.c src/ps5_proc.c src/subs_import.c \
-	  src/datadirs.c \
+	  src/datadirs.c src/home_icon.c src/home_bg.c \
 	  src/shellui_ipc.c src/shellui_scene.c src/shellui_detour.c \
 	  src/shellui_symbols.c src/shellui_inject.c \
 	  src/webserver.c src/main.c

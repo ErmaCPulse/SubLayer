@@ -58,6 +58,7 @@ static void sleep_ms(long ms) {
 #include "config.h"
 #include "datadirs.h"
 #include "firmware.h"
+#include "home_icon.h"
 #include "log.h"
 #include "overlay.h"
 #include "position_reader.h"
@@ -300,6 +301,16 @@ int main(int argc, char **argv) {
 #endif
     write_screen_card(&cfg);
     ov_try_inject_startup();
+#ifdef SUBLAYER_PS5
+    /* Depois da injecao e com o servidor ja a escutar; um falhanco aqui
+     * nao afeta as legendas. */
+    if (wrc == 0) {
+        char ip[32], url[64] = "";
+        if (screen_card_local_ip(ip, sizeof(ip)) == 0)
+            snprintf(url, sizeof(url), "http://%s:%d", ip, cfg.port);
+        home_icon_install_ps5(cfg.port, url);
+    }
+#endif
     unsigned locks_seen = 0;
     long qr_until = 0, qr_last = 0;
 
