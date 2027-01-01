@@ -39,8 +39,10 @@ int sceNetPoolDestroy(int pool);
 
 #include "log.h"
 #include "overlay.h"
+#include "profiles.h"
 #include "subs_formats.h"
 #include "subs_import.h"
+#include "update.h"
 #include "sync.h"
 #include "web_assets.h"
 
@@ -66,12 +68,16 @@ typedef struct {
     char current_line[SUBLAYER_MAX_TEXT];
     int listen_fd;
     int running;
+    char profiles_path[SUBLAYER_MAX_PATH + 32];
+    char toast[128]; /* confirmacao por mostrar no ecra ("" = nenhuma) */
 } WebCtx;
 
 static WebCtx g_ctx;
+static char g_toast_lang[8]; /* lingua da consola */
 static char g_console_lang[8] = "";
 
 void webserver_set_console_lang(const char *lang) {
+    snprintf(g_toast_lang, sizeof(g_toast_lang), "%s", lang ? lang : "");
     snprintf(g_console_lang, sizeof(g_console_lang), "%s", lang ? lang : "");
 }
 #ifdef SUBLAYER_PS5
@@ -212,6 +218,83 @@ static void sb_send(int fd, StrBuf *sb) {
     free(sb->buf);
 }
 
+/* ---------- confirmacao no ecra ---------- */
+
+/* Nome do campo na lingua do menu; ordem: pt-PT pt-BR en es fr de it. */
+static const char *field_label(const char *key, int l) {
+    static const struct { const char *key, *t[7]; } T[] = {
+        {"delay_ms", {"Atraso", "Atraso", "Delay", "Retraso", "D\xc3\xa9" "calage", "Verz\xc3\xb6gerung", "Ritardo"}},
+        {"fps_src", {"FPS das legendas", "FPS das legendas", "Subtitle FPS", "FPS del subt\xc3\xadtulo", "FPS des sous-titres", "Untertitel-FPS", "FPS dei sottotitoli"}},
+        {"fps_film", {"FPS do filme", "FPS do filme", "Movie FPS", "FPS de la pel\xc3\xad" "cula", "FPS du film", "Film-FPS", "FPS del film"}},
+        {"font_size", {"Tamanho", "Tamanho", "Size", "Tama\xc3\xb1o", "Taille", "Gr\xc3\xb6\xc3\x9f" "e", "Dimensione"}},
+        {"font_weight", {"Peso", "Peso", "Weight", "Grosor", "Graisse", "St\xc3\xa4rke", "Peso"}},
+        {"text_effect", {"Contorno/sombra", "Contorno/sombra", "Outline/shadow", "Contorno/sombra", "Contour/ombre", "Kontur/Schatten", "Contorno/ombra"}},
+        {"text_color", {"Cor", "Cor", "Colour", "Color", "Couleur", "Farbe", "Colore"}},
+        {"position", {"Posi\xc3\xa7\xc3\xa3o", "Posi\xc3\xa7\xc3\xa3o", "Position", "Posici\xc3\xb3n", "Position", "Position", "Posizione"}},
+        {"margin_bottom", {"Margem", "Margem", "Margin", "Margen", "Marge", "Rand", "Margine"}},
+        {"box_enabled", {"Caixa de fundo", "Caixa de fundo", "Background box", "Caja de fondo", "Fond", "Hintergrundbox", "Riquadro"}},
+        {"box_opacity", {"Opacidade", "Opacidade", "Opacity", "Opacidad", "Opacit\xc3\xa9", "Deckkraft", "Opacit\xc3\xa0"}},
+        {"brightness", {"Brilho", "Brilho", "Brightness", "Brillo", "Luminosit\xc3\xa9", "Helligkeit", "Luminosit\xc3\xa0"}},
+        {"qr_enabled", {"QR code", "QR code", "QR code", "C\xc3\xb3" "digo QR", "QR code", "QR-Code", "QR code"}},
+        {"reset", {"Defini\xc3\xa7\xc3\xb5" "es repostas", "Configura\xc3\xa7\xc3\xb5" "es restauradas", "Settings reset", "Ajustes restablecidos", "R\xc3\xa9glages r\xc3\xa9initialis\xc3\xa9s", "Zur\xc3\xbc" "ckgesetzt", "Impostazioni ripristinate"}},
+    };
+    for (size_t i = 0; i < sizeof(T) / sizeof(T[0]); i++)
+        if (!strcmp(T[i].key, key)) return T[i].t[l];
+    return NULL;
+}
+
+static int toast_lang(void) {
+    static const char *codes[] = {"pt-PT", "pt-BR", "en", "es", "fr", "de", "it"};
+    const char *l = strcmp(g_ctx.cfg->ui_lang, "auto") ? g_ctx.cfg->ui_lang
+                                                      : g_toast_lang;
+    for (int i = 0; i < 7; i++)
+        if (!strcmp(l, codes[i])) return i;
+    return 2;
+}
+
+/* "Atraso +200 ms", "Tamanho 52", ... para o ultimo campo alterado. */
+static void set_toast(const char *key) {
+    const SubConfig *c = g_ctx.cfg;
+    int l = toast_lang();
+    const char *name = field_label(key, l);
+    char *o = g_ctx.toast;
+    size_t n = sizeof(g_ctx.toast);
+    static const char *yes[] = {"Sim", "Sim", "Yes", "S\xc3\xad", "Oui", "Ja", "S\xc3\xac"};
+    static const char *no[] = {"N\xc3\xa3o", "N\xc3\xa3o", "No", "No", "Non", "Nein", "No"};
+    if (!name) return;
+    if (!strcmp(key, "delay_ms")) snprintf(o, n, "%s %+d ms", name, c->delay_ms);
+    else if (!strcmp(key, "fps_src")) snprintf(o, n, "%s %g", name, c->fps_src);
+    else if (!strcmp(key, "fps_film")) snprintf(o, n, "%s %g", name, c->fps_film);
+    else if (!strcmp(key, "font_size")) snprintf(o, n, "%s %d px", name, c->font_size);
+    else if (!strcmp(key, "font_weight")) snprintf(o, n, "%s %d", name, c->font_weight);
+    else if (!strcmp(key, "text_effect")) snprintf(o, n, "%s %d", name, c->text_effect);
+    else if (!strcmp(key, "text_color")) snprintf(o, n, "%s %s", name, c->text_color);
+    else if (!strcmp(key, "position"))
+        snprintf(o, n, "%s: %s", name, !strcmp(c->position, "top") ? "\xe2\x86\x91" : "\xe2\x86\x93");
+    else if (!strcmp(key, "margin_bottom")) snprintf(o, n, "%s %d px", name, c->margin_bottom);
+    else if (!strcmp(key, "box_enabled")) snprintf(o, n, "%s: %s", name, c->box_enabled ? yes[l] : no[l]);
+    else if (!strcmp(key, "box_opacity")) snprintf(o, n, "%s %d%%", name, c->box_opacity);
+    else if (!strcmp(key, "brightness")) snprintf(o, n, "%s %d%%", name, c->brightness);
+    else if (!strcmp(key, "qr_enabled")) snprintf(o, n, "%s: %s", name, c->qr_enabled ? yes[l] : no[l]);
+    else snprintf(o, n, "%s", name);
+}
+
+int webserver_take_toast(char *out, size_t n) {
+    if (!g_ctx.toast[0]) return 0;
+    snprintf(out, n, "%s", g_ctx.toast);
+    g_ctx.toast[0] = '\0';
+    return 1;
+}
+
+/* Guarda o aspeto e a sincronizacao no perfil da legenda ativa. */
+static void remember(void) {
+    if (g_ctx.cfg->active_subtitle[0] &&
+        profiles_save(g_ctx.profiles_path, g_ctx.cfg->active_subtitle,
+                      g_ctx.cfg) != 0)
+        log_msg("[web] AVISO: nao consegui guardar o perfil em %s",
+                g_ctx.profiles_path);
+}
+
 static void handle_status(int fd) {
     SubConfig *cfg = g_ctx.cfg;
     PositionSample s = g_ctx.last_sample;
@@ -228,6 +311,11 @@ static void handle_status(int fd) {
               s.ok ? s.position_ms : -1, duration, subs->count,
               subs->skipped_blocks, ov_is_available());
     sb_json(&sb, cfg->active_subtitle);
+    /* noplayer | searching | paused | playing */
+    sb_printf(&sb, ",\"pos_status\":\"%s\"",
+              !s.player_found ? "noplayer"
+              : s.state == PR_STATE_PAUSED ? "paused"
+              : s.ok ? "playing" : "searching");
     sb_put(&sb, ",\"current_line\":");
     sb_json(&sb, g_ctx.current_line);
     sb_put(&sb, "}");
@@ -330,18 +418,28 @@ static void save_config(void) {
 }
 
 static void activate_and_reply(int fd, const char *name, const char *err) {
+    int remembered = 0;
     if (name) {
+        int changed = strcmp(g_ctx.cfg->active_subtitle, name) != 0;
         snprintf(g_ctx.cfg->active_subtitle, sizeof(g_ctx.cfg->active_subtitle),
                  "%s", name);
+        /* Outro filme: o perfil dele, ou sincronizacao a zero (o aspeto
+         * mantem-se). */
+        remembered = profiles_apply(g_ctx.profiles_path, name, g_ctx.cfg);
+        if (!remembered && changed) {
+            g_ctx.cfg->delay_ms = 0;
+            g_ctx.cfg->fps_src = g_ctx.cfg->fps_film = 0;
+        }
         int rc = webserver_reload_subs();
         if (rc == SUBS_ERR_IMAGE) err = "image";
         else if (rc < 0) err = "read";
         else if (rc == 0 && g_ctx.subs->count == 0) err = "empty";
         save_config();
+        if (name[0] && !err) remember();
     }
     StrBuf sb = {0};
-    sb_printf(&sb, "{\"ok\":%d,\"error\":\"%s\",\"cues\":%zu}",
-              err ? 0 : 1, err ? err : "", g_ctx.subs->count);
+    sb_printf(&sb, "{\"ok\":%d,\"error\":\"%s\",\"cues\":%zu,\"profile\":%d}",
+              err ? 0 : 1, err ? err : "", g_ctx.subs->count, remembered);
     sb_send(fd, &sb);
 }
 
@@ -423,7 +521,8 @@ static void handle_log(int fd, const char *log_path) {
 
 /* Formulario urlencoded. Aplica logo; grava salvo se vier save=0. */
 static void handle_config_post(int fd, char *body) {
-    int errors = 0, reload = 0, save = 1;
+    int errors = 0, reload = 0, save = 1, fields = 0, look = 0;
+    char last[64] = "";
     char *saveptr = NULL;
     for (char *tok = strtok_r(body, "&", &saveptr); tok;
          tok = strtok_r(NULL, "&", &saveptr)) {
@@ -442,9 +541,18 @@ static void handle_config_post(int fd, char *body) {
             continue;
         }
         if (!strcmp(key, "fps_src") || !strcmp(key, "fps_film")) reload = 1;
+        for (int i = 0; i < PROFILE_FIELDS; i++)
+            if (!strcmp(key, profile_keys[i])) look = 1;
+        snprintf(last, sizeof(last), "%s", key);
+        fields++;
     }
     if (reload) webserver_reload_subs();
     if (save) save_config();
+    if (look) remember();
+    /* "Guardar" (save!=0) reenvia tudo: nao ha um valor novo a confirmar. */
+    /* A cor ve-se na propria legenda: sem confirmacao. */
+    if (!save && fields && strcmp(last, "text_color") && field_label(last, 0))
+        set_toast(last);
     StrBuf sb = {0};
     sb_printf(&sb, "{\"ok\":1,\"rejected\":%d}", errors);
     sb_send(fd, &sb);
@@ -460,7 +568,153 @@ static void handle_reset(int fd) {
     d.port = c->port;
     *c = d;
     webserver_reload_subs();
+    remember();
+    set_toast("reset");
     handle_config_get(fd);
+}
+
+/* ---------- sincronizar com um toque ---------- */
+
+#define SYNC_REACTION_MS 250 /* entre ouvir a fala e tocar */
+
+static void handle_cues(int fd, const char *query) {
+    SrtFile *subs = g_ctx.subs;
+    long pos = g_ctx.last_sample.ok ? g_ctx.last_sample.position_ms : 0;
+    long page = !strncmp(query, "page=", 5) ? strtol(query + 5, NULL, 10) : 0;
+    long t = pos + g_ctx.cfg->delay_ms, i = 0, count = (long)subs->count;
+    while (i < count && subs->cues[i].end_ms < t) i++;
+    if (page > 10000) page = 10000;
+    if (page < -10000) page = -10000;
+    long from = i - 8 + page * 20;
+    if (from > count - 24) from = count - 24;
+    if (from < 0) from = 0;
+    StrBuf sb = {0};
+    sb_put(&sb, "{\"cues\":[");
+    for (long k = from; k < count && k < from + 24; k++) {
+        sb_printf(&sb, "%s{\"i\":%ld,\"t\":%ld,\"s\":", k > from ? "," : "", k,
+                  (long)subs->cues[k].start_ms);
+        sb_json(&sb, subs->cues[k].text);
+        sb_put(&sb, "}");
+    }
+    sb_put(&sb, "]}");
+    sb_send(fd, &sb);
+}
+
+static void handle_sync(int fd, const char *body) {
+    char *end = NULL;
+    long i = !strncmp(body, "i=", 2) ? strtol(body + 2, &end, 10) : -1;
+    const char *err = NULL;
+    long delay = 0;
+    if (i < 0 || end == body + 2 || (size_t)i >= g_ctx.subs->count) err = "request";
+    else if (!g_ctx.last_sample.ok ||
+             g_ctx.last_sample.state == PR_STATE_PAUSED) err = "nopos";
+    else {
+        delay = (long)g_ctx.subs->cues[i].start_ms -
+                (g_ctx.last_sample.position_ms - SYNC_REACTION_MS);
+        if (delay < -60000 || delay > 60000) err = "range";
+    }
+    if (!err) {
+        g_ctx.cfg->delay_ms = (int)delay;
+        save_config();
+        remember();
+        set_toast("delay_ms");
+    }
+    StrBuf sb = {0};
+    sb_printf(&sb, "{\"ok\":%d,\"error\":\"%s\",\"delay_ms\":%d}", !err,
+              err ? err : "", g_ctx.cfg->delay_ms);
+    sb_send(fd, &sb);
+}
+
+/* ---------- perfis ---------- */
+
+typedef struct { StrBuf sb; int n; } ProfileList;
+
+static void profile_cb(void *ctx, const char *name, char *const *v) {
+    ProfileList *p = ctx;
+    sb_put(&p->sb, p->n++ ? ",{\"name\":" : "{\"name\":");
+    sb_json(&p->sb, name);
+    for (int i = 0; i < PROFILE_FIELDS; i++) {
+        sb_printf(&p->sb, ",\"%s\":", profile_keys[i]);
+        sb_json(&p->sb, v[i]);
+    }
+    sb_put(&p->sb, "}");
+}
+
+static void handle_profiles(int fd) {
+    ProfileList p;
+    memset(&p, 0, sizeof(p));
+    sb_put(&p.sb, "{\"profiles\":[");
+    profiles_each(g_ctx.profiles_path, profile_cb, &p);
+    sb_put(&p.sb, "]}");
+    sb_send(fd, &p.sb);
+}
+
+/* Editar (name=...&campo=valor) ou apagar um perfil. */
+static void handle_profile(int fd, char *body, int del) {
+    char name[256] = "", keys[PROFILE_FIELDS][32], vals[PROFILE_FIELDS][32];
+    int n = 0, ok = 0;
+    char *saveptr = NULL;
+    for (char *tok = strtok_r(body, "&", &saveptr); tok;
+         tok = strtok_r(NULL, "&", &saveptr)) {
+        char *eq = strchr(tok, '=');
+        if (!eq) continue;
+        *eq = '\0';
+        if (!strcmp(tok, "name")) {
+            url_decode(name, eq + 1, sizeof(name));
+            continue;
+        }
+        for (int i = 0; i < PROFILE_FIELDS; i++)
+            if (n < PROFILE_FIELDS && !strcmp(tok, profile_keys[i])) {
+                snprintf(keys[n], sizeof(keys[n]), "%s", tok);
+                url_decode(vals[n++], eq + 1, sizeof(vals[0]));
+            }
+    }
+    SubConfig p = *g_ctx.cfg;
+    int active = name[0] && !strcmp(name, g_ctx.cfg->active_subtitle);
+    if (name[0] && del) {
+        ok = profiles_delete(g_ctx.profiles_path, name) == 0;
+    } else if (name[0] && profiles_apply(g_ctx.profiles_path, name, &p)) {
+        for (int i = 0; i < n; i++) config_set_field(&p, keys[i], vals[i]);
+        ok = profiles_save(g_ctx.profiles_path, name, &p) == 0;
+        if (ok && active) {
+            int delayed = p.delay_ms != g_ctx.cfg->delay_ms;
+            *g_ctx.cfg = p;
+            webserver_reload_subs();
+            save_config();
+            if (delayed) set_toast("delay_ms");
+        }
+    }
+    StrBuf sb = {0};
+    sb_printf(&sb, "{\"ok\":%d}", ok);
+    sb_send(fd, &sb);
+}
+
+/* Atualizar (tag=v0.7c&sha=...). Para o payload enquanto descarrega,
+ * por isso nao corre com um video a reproduzir. */
+static void handle_update(int fd, char *body) {
+    char tag[24] = "", sha[80] = "", dir[SUBLAYER_MAX_PATH], saved[1024] = "";
+    char *saveptr = NULL;
+    for (char *tok = strtok_r(body, "&", &saveptr); tok;
+         tok = strtok_r(NULL, "&", &saveptr)) {
+        if (!strncmp(tok, "tag=", 4)) url_decode(tag, tok + 4, sizeof(tag));
+        else if (!strncmp(tok, "sha=", 4)) url_decode(sha, tok + 4, sizeof(sha));
+    }
+    int replaced = 0;
+    const char *err;
+    if (g_ctx.last_sample.ok && g_ctx.last_sample.state != PR_STATE_PAUSED) {
+        err = "playing";
+    } else {
+        const char *slash = strrchr(g_ctx.config_path, '/');
+        snprintf(dir, sizeof(dir), "%.*s",
+                 slash ? (int)(slash - g_ctx.config_path + 1) : 0, g_ctx.config_path);
+        err = update_install(tag, sha, dir, saved, sizeof(saved), &replaced);
+    }
+    StrBuf sb = {0};
+    sb_printf(&sb, "{\"ok\":%d,\"error\":\"%s\",\"replaced\":%d,\"saved\":", !err,
+              err ? err : "", replaced);
+    sb_json(&sb, saved);
+    sb_put(&sb, "}");
+    sb_send(fd, &sb);
 }
 
 #define SUBLAYER_MAX_UPLOAD (2 * 1024 * 1024)
@@ -533,6 +787,12 @@ static void handle_client(int fd) {
     else if (post && !strcmp(path, "/api/config")) handle_config_post(fd, body);
     else if (post && !strcmp(path, "/api/select")) handle_select(fd, body);
     else if (post && !strcmp(path, "/api/reset")) handle_reset(fd);
+    else if (get && !strcmp(path, "/api/cues")) handle_cues(fd, query);
+    else if (post && !strcmp(path, "/api/sync")) handle_sync(fd, body);
+    else if (post && !strcmp(path, "/api/update")) handle_update(fd, body);
+    else if (get && !strcmp(path, "/api/profiles")) handle_profiles(fd);
+    else if (post && !strcmp(path, "/api/profile")) handle_profile(fd, body, 0);
+    else if (post && !strcmp(path, "/api/profile_delete")) handle_profile(fd, body, 1);
     else if (get && !strcmp(path, "/log")) {
 #ifdef SUBLAYER_PS5
         handle_log(fd, SUBLAYER_PS5_LOG);
@@ -589,6 +849,12 @@ int webserver_start(SubConfig *cfg, SrtFile *subs, const char *config_path) {
     g_ctx.subs = subs;
     snprintf(g_ctx.config_path, sizeof(g_ctx.config_path), "%s", config_path);
     g_ctx.last_sample.ok = 0;
+    /* profiles.txt na pasta da configuracao */
+    const char *slash = strrchr(config_path, '/');
+    snprintf(g_ctx.profiles_path, sizeof(g_ctx.profiles_path), "%.*sprofiles.txt",
+             slash ? (int)(slash - config_path + 1) : 0, config_path);
+    if (cfg->active_subtitle[0])
+        profiles_apply(g_ctx.profiles_path, cfg->active_subtitle, cfg);
 
     /* Instrumentação (27 dez 2026): o log do 2.º teste na consola
      * parou depois de ov_init() e nunca chegou aqui nem ao "[main]

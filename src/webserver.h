@@ -47,6 +47,10 @@ void webserver_update_status(const PositionSample *sample, const char *line);
  * carregou, 1 se não há legenda ativa, -1 se o ficheiro falhou. */
 int webserver_reload_subs(void);
 
+/* Confirmacao a mostrar no ecra apos uma alteracao no browser: 1 e copia
+ * o texto (uma so vez), 0 se nao ha nenhuma. */
+int webserver_take_toast(char *out, size_t n);
+
 /* Idioma da consola ("pt-PT", "en", ...), "" se desconhecido. */
 void webserver_set_console_lang(const char *lang);
 

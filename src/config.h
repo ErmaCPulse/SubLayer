@@ -22,7 +22,7 @@
 
 typedef struct {
     char active_subtitle[SUBLAYER_MAX_PATH]; /* nome do .srt ativo, "" = nenhum */
-    int delay_ms;        /* -10000..10000. >0 adianta as legendas (ver sync.h). */
+    int delay_ms;        /* -60000..60000. >0 adianta as legendas (ver sync.h). */
     double fps_src;      /* fps a que as legendas foram feitas (0 = sem correção) */
     double fps_film;     /* fps do filme (0 = sem correção) */
     int font_size;       /* px, 14..96 */

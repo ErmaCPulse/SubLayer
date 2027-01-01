@@ -21,7 +21,11 @@ Pre-release, for testing.
   the video. Subtitle choice, SubDL download, subtitle brightness and
   manual file upload from the phone also validated on 11.00
   (30 December 2026). The home-screen shortcut with the 4K background
-  and QR card also validated on 11.00 (30 December 2026).
+  and QR card also validated on 11.00 (30 December 2026). Versions 0.7
+  and 0.7c also tested on 11.00 (31 December 2026), with no failures
+  reported.
+- Updating from the menu (download and install) is experimental and has
+  not been tested on the console yet.
 - Real Blu-ray / 4K disc playback is not yet validated on any firmware
   (no disc-drive console was available during development). The
   brightness effect on an HDR disc is also unvalidated.
@@ -34,7 +38,15 @@ Pre-release, for testing.
 - Subtitle formats: SRT, ASS and SUB (text).
 - Automatic sync with the playback position, with delay adjustable in
   real time (+/- buttons in the browser menu) and fps correction
-  (e.g. 25 fps subtitles for a 23.976 fps film).
+  (e.g. 25 fps subtitles for a 23.976 fps film). One-touch sync: tap
+  the line you are hearing in the browser menu to sync instantly.
+- Per-subtitle profiles: delay, fps and appearance are saved on the
+  console and applied automatically when the same subtitle is used
+  again.
+- On-screen confirmation when a setting is changed in the browser menu
+  (except colour), and a live style preview in the menu.
+- Manual update check in the menu, with download and install from the
+  GitHub releases on request (experimental).
 - Search for subtitles on the internet via SubDL (with your own free
   API key), or upload a subtitle file (or .zip) from your phone or PC.
 - Appearance: text size, colour, outline, shadow, normal/extra-bold,
@@ -43,7 +55,7 @@ Pre-release, for testing.
 - Pick the subtitle from USB in the browser menu, with search by name.
 - The menu follows the console's language (7 languages: pt-PT, pt-BR,
   en, es, fr, de, it), with manual choice in the menu.
-- QR card on screen (up to 6 seconds when the video starts) to open
+- QR card on screen (up to 10 seconds when the video starts) to open
   the settings menu from your phone.
 - Home-screen shortcut with the logo and a 4K background with a QR code
   to open the settings menu.
@@ -57,9 +69,9 @@ Pre-release, for testing.
 
 ## Install
 
-1. Send `SubLayer-0.6d.elf` to the console with the Payload Manager, before starting the video and after running Kstuff.
+1. Send `SubLayer-0.7c.elf` to the console with the Payload Manager, before starting the video and after running Kstuff.
 2. On startup, the app shows its name and a QR code in the top-right
-   corner for 6 seconds. Point your phone at it, or open
+   corner for 10 seconds. Point your phone at it, or open
    `http://<PS5-IP>:8081` in a browser on the same network.
 3. In the web menu, pick the active subtitle file.
 4. Start the disc in the native player. After startup, only the
@@ -85,7 +97,7 @@ The file is updated with every release.
 
 ## Testing & feedback
 
-SubLayer 0.6d is a pre-release. Drawing, position reading and sync are
+SubLayer 0.7c is a pre-release. Drawing, position reading and sync are
 validated on firmware 11.00 with USB video files. Real Blu-ray / 4K disc
 playback is not yet validated on any firmware — please try it and report
 back.

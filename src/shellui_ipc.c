@@ -57,18 +57,20 @@ int shellui_cue_serialize(const ShelluiCue *cue, char *out, size_t out_len) {
     if (json_escape(cue->text, esc, sizeof(esc)) < 0) return -1;
     char cesc[16];
     if (json_escape(cue->text_color, cesc, sizeof(cesc)) < 0) return -1;
+    char tesc[2 * 128 + 16];
+    if (json_escape(cue->toast, tesc, sizeof(tesc)) < 0) return -1;
     int n = snprintf(out, out_len,
                      "{\"seq\":%llu,\"visible\":%d,\"font_size\":%d,"
                      "\"margin_bottom\":%d,\"box_opacity\":%d,"
                      "\"box_enabled\":%d,\"position_bottom\":%d,"
                      "\"font_weight\":%d,\"text_effect\":%d,"
-                     "\"qr\":%d,\"text_color\":\"%s\",\"text\":\"%s\"}",
+                     "\"qr\":%d,\"text_color\":\"%s\",\"toast\":\"%s\",\"text\":\"%s\"}",
                      (unsigned long long)cue->seq,
                      cue->visible ? 1 : 0,
                      cue->font_size, cue->margin_bottom, cue->box_opacity,
                      cue->box_enabled ? 1 : 0, cue->position_bottom ? 1 : 0,
                      cue->font_weight,
-                     cue->text_effect, cue->qr ? 1 : 0, cesc, esc);
+                     cue->text_effect, cue->qr ? 1 : 0, cesc, tesc, esc);
     if (n < 0 || (size_t)n >= out_len) return -1;
     return n;
 }
@@ -175,6 +177,15 @@ int shellui_cue_parse(const char *json, ShelluiCue *out) {
             if (tmp[0] == '#' && i == 7)
                 snprintf(c.text_color, sizeof(c.text_color), "%s", tmp);
         }
+    }
+    const char *tt = strstr(json, "\"toast\":\"");
+    if (tt) {
+        tt += strlen("\"toast\":\"");
+        size_t n = 0;
+        while (tt[n] && tt[n] != '"') n += (tt[n] == '\\' && tt[n + 1]) ? 2 : 1;
+        if (tt[n] != '"' ||
+            json_unescape(tt, n, c.toast, sizeof(c.toast)) != 0)
+            c.toast[0] = '\0';
     }
     /* Campo "text":"..." — extrair entre aspas, com escapes. */
     const char *tp = strstr(json, "\"text\":\"");

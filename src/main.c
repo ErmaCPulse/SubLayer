@@ -312,7 +312,7 @@ int main(int argc, char **argv) {
     }
 #endif
     unsigned locks_seen = 0;
-    long qr_until = 0, qr_last = 0;
+    long qr_until = 0, qr_last = 0, toast_until = 0;
 
     OverlayStyle style;
     memset(&style, 0, sizeof(style));
@@ -345,19 +345,29 @@ int main(int argc, char **argv) {
         style.text_effect = cfg.text_effect;
         style.brightness = cfg.brightness;
 
-        /* Cartao QR: 6 s quando um video comeca. Uma nova fixacao a meio do
+        /* Cartao QR: 10 s quando um video comeca. Uma nova fixacao a meio do
          * mesmo filme (recuar, por exemplo) nao o repete durante 10 min. */
         long now = now_ms();
         if (sample.ok && pr_lock_count() != locks_seen) {
             locks_seen = pr_lock_count();
             if (cfg.qr_enabled && cfg.overlay_enabled &&
                 (!qr_last || sample.position_ms < 90000 || now - qr_last > 600000)) {
-                qr_until = now + 6000;
+                qr_until = now + 10000;
                 qr_last = now;
             }
         }
         if (qr_until && (now >= qr_until || !sample.ok)) qr_until = 0;
         ov_set_qr(qr_until != 0, &style);
+
+        /* Confirmacao de uma alteracao feita no browser: 3 s. */
+        char toast[128];
+        if (webserver_take_toast(toast, sizeof(toast))) {
+            ov_set_toast(toast, &style);
+            toast_until = now + 3000;
+        } else if (toast_until && now >= toast_until) {
+            ov_set_toast("", &style);
+            toast_until = 0;
+        }
 
         if (cue) {
             /* Chamado em cada volta: ov_show é idempotente (só republica

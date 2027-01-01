@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 const char *pr_state_name(PrState s) {
     switch (s) {
@@ -476,7 +477,7 @@ const char *pr_player_process_for(const char *firmware) {
 #define PR_MAX_POSITION_MS 86400000L
 /* Amostras de validação (20 x 100 ms = 2 s de vídeo a andar). */
 #define PR_VALIDATE_SAMPLES 20
-#define PR_MAX_CANDIDATES 128
+#define PR_MAX_CANDIDATES 256
 #define PR_SCAN_MAX_BYTES (256L * 1024L * 1024L)
 /* Descoberta diferencial (27 dez 2026, após o log do 4.º teste):
  * o passo 1 só guarda Doubles >= 1 s (o piso corta ~98% do lixo
@@ -488,7 +489,9 @@ const char *pr_player_process_for(const char *firmware) {
  * 65536 chegam para ~65 MB de memória legível+escritível a ~0,1%
  * de densidade; o log avisa se o total encontrado passar o teto. */
 #define PR_SCAN_MAX_CANDS 65536
-#define PR_SCAN_CHUNK_CANDS 256
+/* Um bloco inteiro de 64 KB cabe (um Double por 8 bytes): com 256
+ * havia candidatos perdidos em blocos densos (log da 0.6c). */
+#define PR_SCAN_CHUNK_CANDS (PR_SCAN_CHUNK_BYTES / 8)
 /* Orçamento por poll do passo 1: 1 MB — o varrimento espalha-se
  * pelos polls para o servidor web (8081) continuar a responder. */
 #define PR_SCAN_BUDGET_BYTES (1024L * 1024L)
@@ -627,6 +630,78 @@ static int pr_read_double_at(int pid, uint64_t addr, long *ms_out) {
     if (ps5_read_mem(pid, addr, buf, sizeof(buf)) != 0) return -1;
     return pr_decode_double_seconds(buf, sizeof(buf), PR_MAX_POSITION_MS,
                                     ms_out);
+}
+
+/* Diagnostico para uma versao futura: procura, uma vez por fixacao e
+ * aos poucos (256 KB por volta), nomes de ficheiros de video na memoria
+ * do leitor, para saber se da para obter o titulo. So leitura; nada no
+ * resto da app depende disto. */
+#define PR_HUNT_STEP (256 * 1024)
+#define PR_HUNT_MAX (48L * 1024L * 1024L)
+#define PR_HUNT_NAMES 12
+static Ps5VmEntry g_hunt_maps[256];
+static int g_hunt_n = 0, g_hunt_map = 0, g_hunt_found = 0;
+static uint64_t g_hunt_off = 0;
+static long g_hunt_bytes = -1; /* -1 = parado */
+static char g_hunt_seen[PR_HUNT_NAMES][200];
+
+static void pr_hunt_start(int pid) {
+    g_hunt_n = ps5_vmmap(pid, g_hunt_maps, 256);
+    g_hunt_map = g_hunt_found = 0;
+    g_hunt_off = 0;
+    g_hunt_bytes = g_hunt_n > 0 ? 0 : -1;
+}
+
+static void pr_hunt_string(const char *s, size_t len) {
+    static const char *ext[] = {".mkv", ".mp4", ".m2ts", ".m4v", ".mpls", ".webm"};
+    if (len < 8 || len >= sizeof(g_hunt_seen[0]) || g_hunt_found >= PR_HUNT_NAMES) return;
+    char t[200];
+    memcpy(t, s, len);
+    t[len] = '\0';
+    int video = 0;
+    for (size_t i = 0; i < sizeof(ext) / sizeof(ext[0]); i++) {
+        size_t e = strlen(ext[i]);
+        if (len > e && !strcasecmp(t + len - e, ext[i])) video = 1;
+    }
+    if (!video) return;
+    for (int i = 0; i < g_hunt_found; i++)
+        if (!strcmp(g_hunt_seen[i], t)) return;
+    snprintf(g_hunt_seen[g_hunt_found++], sizeof(g_hunt_seen[0]), "%s", t);
+    log_msg("[titulo] candidato: %s", t);
+}
+
+static void pr_hunt_step(int pid) {
+    if (g_hunt_bytes < 0) return;
+    static unsigned char buf[PR_HUNT_STEP];
+    while (g_hunt_map < g_hunt_n) {
+        Ps5VmEntry *m = &g_hunt_maps[g_hunt_map];
+        uint64_t size = m->end - m->start;
+        if (!(m->protection & PS5_VM_PROT_READ) ||
+            (m->protection & PS5_VM_PROT_EXEC) || g_hunt_off >= size) {
+            g_hunt_map++;
+            g_hunt_off = 0;
+            continue;
+        }
+        size_t n = size - g_hunt_off < PR_HUNT_STEP ? (size_t)(size - g_hunt_off)
+                                                    : PR_HUNT_STEP;
+        if (ps5_read_mem(pid, m->start + g_hunt_off, buf, n) != 0) {
+            g_hunt_off = size;
+            return;
+        }
+        for (size_t i = 0, from = 0; i <= n; i++) {
+            /* texto: ASCII visivel, espaco ou bytes UTF-8 */
+            if (i < n && buf[i] >= 0x20 && buf[i] != 0x7f) continue;
+            pr_hunt_string((const char *)buf + from, i - from);
+            from = i + 1;
+        }
+        g_hunt_off += n;
+        g_hunt_bytes += (long)n;
+        if (g_hunt_bytes < PR_HUNT_MAX) return;
+        break;
+    }
+    log_msg("[titulo] fim da procura: %d nome(s) em %ld KB", g_hunt_found,
+            g_hunt_bytes / 1024);
+    g_hunt_bytes = -1;
 }
 
 /* Varrimento de descoberta DIFERENCIAL, passo 1 (método do
@@ -787,7 +862,7 @@ static int pr_discover_filter_pass2(int pid) {
                 g_filter_changed, g_scan_stored, g_filter_risen,
                 g_filter_small, g_filter_fell, g_filter_unreadable,
                 g_n_cands,
-                g_filter_truncated > 0 ? " — AVISO: sobreviventes cortados pelo teto de 128" : "");
+                g_filter_truncated > 0 ? " — AVISO: sobreviventes cortados pelo teto" : "");
         return 1;
     }
     return 0;
@@ -838,6 +913,7 @@ int pr_poll(PositionSample *out) {
                      "posicao invalida; a redescobrir");
             return 0;
         }
+        pr_hunt_step(g_player_pid);
         long delta = g_last_ms >= 0 ? ms - g_last_ms : 0;
         int frozen = (delta >= -50 && delta <= 50);
         if (frozen) g_stall_polls++;
@@ -1017,6 +1093,7 @@ int pr_poll(PositionSample *out) {
         g_stall_polls = 0;
         g_locked_addr = g_cands[best].address;
         g_lock_count++;
+        pr_hunt_start(g_player_pid);
         g_last_ms = g_cand_vals[best][PR_VALIDATE_SAMPLES - 1];
         log_msg("[position] posicao fixada em 0x%llx (%ld ms)",
                 (unsigned long long)g_locked_addr, g_last_ms);

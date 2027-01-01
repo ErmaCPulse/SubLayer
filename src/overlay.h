@@ -134,6 +134,8 @@ int ov_show(const char *text, const OverlayStyle *style);
 int ov_hide(void);
 /* Mostra/esconde o cartao do QR code (independente das legendas). */
 void ov_set_qr(int on, const OverlayStyle *style);
+/* Confirmacao curta no lado oposto ao da legenda ("" = esconder). */
+void ov_set_toast(const char *text, const OverlayStyle *style);
 void ov_shutdown(void);
 
 #endif /* SUBLAYER_OVERLAY_H */

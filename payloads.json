@@ -1,1 +1,18 @@
-{"name":"SubLayer","payloads":[{"author":"ErmaC","category":"Media","checksum":"5bec5091ac10a1f2f9467d38be8b50dcc4724dc931cac9fac431a9ebdbb12eea","description":"External subtitles (.srt, .ass, .sub) over the native Blu-ray and 4K UHD player on a jailbroken PS5. Single .elf payload, no HEN dependency, configured in the browser on port 8081.","details_url":"https://github.com/ErmaCPulse/SubLayer","filename":"SubLayer-0.6d.elf","id":"sublayer","last_update":"2026-12-31","name":"SubLayer","url":"https://github.com/ErmaCPulse/SubLayer/releases/download/v0.6d/SubLayer-0.6d.elf","version":"0.6d"}]}
+{
+  "name": "SubLayer",
+  "payloads": [
+    {
+      "author": "ErmaC",
+      "category": "Media",
+      "checksum": "bb5af626e867c780eaf6de90285f4e5e84b39740c8e12558078185ef991ad0cc",
+      "description": "External subtitles (.srt, .ass, .sub) over the native Blu-ray and 4K UHD player on a jailbroken PS5. Single .elf payload, no HEN dependency, configured in the browser on port 8081.",
+      "details_url": "https://github.com/ErmaCPulse/SubLayer",
+      "filename": "SubLayer-0.7c.elf",
+      "id": "sublayer",
+      "last_update": "2027-01-01",
+      "name": "SubLayer",
+      "url": "https://github.com/ErmaCPulse/SubLayer/releases/download/v0.7c/SubLayer-0.7c.elf",
+      "version": "0.7c"
+    }
+  ]
+}

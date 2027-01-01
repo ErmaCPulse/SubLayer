@@ -21,7 +21,7 @@
  *     mínimo (shellui_detour.c) e reconciliar a legenda a cada tick
  *     a partir do ficheiro de IPC (shellui_ipc.c);
  *   - depois do arranque, SÓ a legenda: sem nome da app, sem
- *     posição, sem indicador (o splash de 6 s com QR é outra peça,
+ *     posição, sem indicador (o splash de 10 s com QR é outra peça,
  *     ainda por implementar — ver ESPECIFICACAO-v1.md §3.5);
  *   - escrever o marcador ready (/data/SubLayer/shellui_ready)
  *     quando os widgets estão ligados; em qualquer falha, sair sem
@@ -198,6 +198,12 @@ static MonoGCHandle g_card_handle = 0;
 static float g_card_x = 0.0f;
 static int g_card_on = 0, g_card_ticks = 0;
 #define CARD_HIDDEN_X (-4000.0f)
+/* Confirmacao de uma definicao alterada no browser: faixa propria, no
+ * lado oposto ao da legenda, escondida fora do ecra. */
+#define TOAST_W 720
+#define TOAST_H 64
+static MonoGCHandle g_toast_panel = 0, g_toast_label = 0;
+static int g_toast_on = 0, g_toast_ticks = 0;
 static char g_ap_color[8] = "";
 static int g_ap_margin = -1, g_ap_pos = -1;
 static ShelluiCue g_last_cue;
@@ -510,6 +516,57 @@ static void show_card(int on) {
     g_card_ticks = 0;
 }
 
+static void show_toast(const char *text, int subs_at_bottom) {
+    if (!g_toast_panel || !g_toast_label || !g_panel_klass || !g_label_klass) return;
+    void *panel = g_mono.gchandle_get_target(g_toast_panel);
+    void *label = g_mono.gchandle_get_target(g_toast_label);
+    if (!panel || !label) return;
+    int on = text[0] != '\0';
+    float rw = g_root_w > 1.0f ? g_root_w : 1920.0f;
+    float rh = g_root_h > 1.0f ? g_root_h : 1080.0f;
+    if (on) {
+        set_prop_string(label, g_label_klass, "Text", text);
+        set_prop_float(panel, g_panel_klass, "Y",
+                       subs_at_bottom ? rh * 0.04f : rh * 0.90f);
+    }
+    set_prop_float(panel, g_panel_klass, "X",
+                   on ? (rw - TOAST_W) / 2.0f : CARD_HIDDEN_X);
+    g_toast_on = on;
+    g_toast_ticks = 0;
+}
+
+static void build_toast(void *root_widget) {
+    MonoClass *panel_klass = g_mono.class_from_name(g_pui_image, "Sce.PlayStation.PUI.UI2", "Panel");
+    MonoClass *label_klass = g_mono.class_from_name(g_pui_image, "Sce.PlayStation.PUI.UI2", "Label");
+    MonoClass *widget_klass = g_mono.class_from_name(g_pui_image, "Sce.PlayStation.PUI.UI2", "Widget");
+    if (!panel_klass || !label_klass || !widget_klass) return;
+    MonoMethod *append = g_mono.class_get_method_from_name(widget_klass, "AppendChild", 1);
+    if (!append) return;
+    write_stage("toast: construir");
+    const float dark[4] = {0.04f, 0.04f, 0.06f, 0.88f};
+    void *panel = card_panel(panel_klass, (int)CARD_HIDDEN_X, 40, TOAST_W, TOAST_H, dark);
+    MonoObject *label = g_mono.object_new(g_domain, label_klass);
+    if (!panel || !label || construct_object(label_klass, label) != 0) return;
+    void *font = make_uifont(30, 1, 900);
+    if (font) set_prop_obj(label, label_klass, "Font", font);
+    void *white = make_uicolor(1.0f, 1.0f, 1.0f, 1.0f);
+    if (white) set_prop_obj(label, label_klass, "TextColor", white);
+    set_prop_int(label, label_klass, "HorizontalAlignment", 1);
+    set_prop_float(label, label_klass, "Y", 14.0f);
+    set_prop_float(label, label_klass, "Width", (float)TOAST_W);
+    set_prop_bool(label, label_klass, "FitWidthToText", 0);
+    set_prop_bool(label, label_klass, "FitHeightToText", 1);
+    void *arg[1] = {label};
+    MonoObject *exc = NULL;
+    g_mono.runtime_invoke(append, panel, arg, &exc);
+    if (exc) return;
+    g_toast_label = g_mono.gchandle_new(label, 1);
+    arg[0] = panel;
+    g_mono.runtime_invoke(append, root_widget, arg, &exc);
+    if (!exc) g_toast_panel = g_mono.gchandle_new(panel, 1);
+    write_stage("toast: ok");
+}
+
 /* Lê o cue do IPC e, se mudou, atualiza o texto do Label. Corre tanto
  * no loop da thread do módulo como (se alguma vez usado) no hook. Todas
  * as chamadas Mono aqui são as mesmas que build_widgets já fez com
@@ -522,6 +579,7 @@ static void shellui_update_from_cue(void) {
     g_have_cue = 1;
     if (!g_label_handle || !g_label_klass) return;
     show_card(cue.qr);
+    show_toast(cue.toast, cue.position_bottom);
     void *label = g_mono.gchandle_get_target(g_label_handle);
     if (!label) return;
     void *panel = (g_panel_handle && g_panel_klass)
@@ -694,7 +752,10 @@ static void shellui_on_update(void *thiz) {
             FILE *f = fopen(path, "w");
             if (f) { fprintf(f, "%s\n", res); fclose(f); }
         }
-        if (last_root) build_card(last_root);
+        if (last_root) {
+            build_card(last_root);
+            build_toast(last_root);
+        }
         if (built_any) write_ready();
         else write_failed("hook: nenhuma cena resolveu/construiu na UI");
         return;
@@ -705,7 +766,8 @@ static void shellui_on_update(void *thiz) {
     static unsigned int tick = 0;
     if ((++tick % 6u) == 0u) {
         /* Rede de seguranca: se o payload parar, o cartao nao fica preso. */
-        if (g_card_on && ++g_card_ticks > 120) show_card(0);
+        if (g_card_on && ++g_card_ticks > 240) show_card(0);
+        if (g_toast_on && ++g_toast_ticks > 80) show_toast("", 1);
         shellui_update_from_cue();
     }
 }

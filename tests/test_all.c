@@ -32,6 +32,8 @@
 #include "../src/webserver.h"
 #include "../src/subs_formats.h"
 #include "../src/screen_card.h"
+#include "../src/profiles.h"
+#include "../src/update.h"
 
 static int g_pass = 0, g_fail = 0;
 
@@ -1173,6 +1175,86 @@ static void test_screen_card(void) {
     if (f) { fputs(card, f); fclose(f); }
 }
 
+static void test_profiles(void) {
+    printf("[perfis]\n");
+    const char *p = "/tmp/sublayer_test_profiles.txt";
+    remove(p);
+    SubConfig a, b;
+    config_defaults(&a);
+    config_defaults(&b);
+    a.delay_ms = 1500; a.font_size = 60; a.brightness = 40; a.fps_src = 25;
+    snprintf(a.text_color, sizeof(a.text_color), "#FFD83D");
+    CHECK(profiles_apply(p, "A.srt", &b) == 0, "sem perfil");
+    CHECK(profiles_save(p, "A.srt", &a) == 0 && profiles_save(p, "A.srt.srt", &b) == 0,
+          "gravar");
+    CHECK(profiles_apply(p, "A.srt", &b) == 1 && b.delay_ms == 1500 &&
+          b.font_size == 60 && b.brightness == 40 && b.fps_src == 25 &&
+          !strcmp(b.text_color, "#FFD83D"), "aplicar");
+    a.delay_ms = -30000;
+    CHECK(profiles_save(p, "A.srt", &a) == 0 && profiles_apply(p, "A.srt", &b) == 1 &&
+          b.delay_ms == -30000, "substituir");
+    CHECK(profiles_delete(p, "A.srt") == 0 && profiles_apply(p, "A.srt", &b) == 0 &&
+          profiles_apply(p, "A.srt.srt", &b) == 1, "apagar so o pedido");
+    CHECK(profiles_save(p, "x\ty.srt", &a) != 0, "nome com tab recusado");
+    for (int i = 0; i < PROFILE_MAX + 5; i++) {
+        char n[32];
+        snprintf(n, sizeof(n), "f%d.srt", i);
+        profiles_save(p, n, &a);
+    }
+    CHECK(profiles_apply(p, "f0.srt", &b) == 0 && profiles_apply(p, "f104.srt", &b) == 1,
+          "teto: sai o mais antigo");
+    ShelluiCue c = shellui_cue_default(), d;
+    char js[1800];
+    c.seq = 2;
+    snprintf(c.toast, sizeof(c.toast), "Atraso \"+200\" ms");
+    snprintf(c.text, sizeof(c.text), "fala");
+    CHECK(shellui_cue_serialize(&c, js, sizeof(js)) > 0 && shellui_cue_parse(js, &d) == 0 &&
+          !strcmp(d.toast, c.toast) && !strcmp(d.text, "fala"), "ipc: confirmacao");
+    remove(p);
+}
+
+static void test_update(void) {
+    printf("[atualizacao]\n");
+    CHECK(update_version_key("v0.7b") > update_version_key("0.7") &&
+          update_version_key("v0.7b") > update_version_key("v0.6d") &&
+          update_version_key("v0.10") > update_version_key("v0.9"), "ordem das versoes");
+    CHECK(update_version_key("v0.7/../x") < 0 && update_version_key("abc") < 0,
+          "versao mal formada");
+    char hex[65];
+    update_sha256_hex((const unsigned char *)"abc", 3, hex);
+    CHECK(!strcmp(hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+          "sha256 abc");
+    const unsigned char *m = (const unsigned char *)
+        "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    update_sha256_hex(m, 56, hex);
+    CHECK(!strcmp(hex, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"),
+          "sha256 dois blocos");
+    system("rm -rf /tmp/sl_up; mkdir -p /tmp/sl_up/pm/payloads/local/s /tmp/sl_up/data; "
+           "echo velho > /tmp/sl_up/pm/payloads/local/s/SubLayer-0.7b.elf; "
+           "echo outro > /tmp/sl_up/pm/payloads/local/s/kstuff.elf; "
+           "printf '\\177ELFnovo' > /tmp/sl_up/new.elf");
+    setenv("SUBLAYER_UPDATE_FILE", "/tmp/sl_up/new.elf", 1);
+    setenv("SUBLAYER_PLDMGR", "/tmp/sl_up/pm", 1);
+    char saved[512];
+    int n = 0;
+    update_sha256_hex((const unsigned char *)"\177ELFnovo", 8, hex);
+    CHECK(!strcmp(update_install("v0.1", hex, "/tmp/sl_up/data/", saved, sizeof(saved), &n),
+                  "version"), "nao recua de versao");
+    CHECK(!strcmp(update_install("v9.0", "00", "/tmp/sl_up/data/", saved, sizeof(saved), &n),
+                  "verify"), "sem sha recusa");
+    char bad[65];
+    memset(bad, '0', 64); bad[64] = 0;
+    CHECK(!strcmp(update_install("v9.0", bad, "/tmp/sl_up/data/", saved, sizeof(saved), &n),
+                  "verify") && n == 0, "sha errado nao instala");
+    CHECK(update_install("v9.0", hex, "/tmp/sl_up/data/", saved, sizeof(saved), &n) == NULL &&
+          n == 1, "instala e substitui so o SubLayer");
+    CHECK(!system("grep -q novo /tmp/sl_up/pm/payloads/local/s/SubLayer-0.7b.elf && "
+                  "grep -q outro /tmp/sl_up/pm/payloads/local/s/kstuff.elf && "
+                  "grep -q novo /tmp/sl_up/data/update/SubLayer-9.0.elf"), "ficheiros certos");
+    unsetenv("SUBLAYER_UPDATE_FILE");
+    unsetenv("SUBLAYER_PLDMGR");
+}
+
 static void test_datadirs(void) {
     printf("[datadirs]\n");
     system("rm -rf /tmp/sublayer_test_datadirs");
@@ -1398,6 +1480,8 @@ int main(void) {
     test_shellui_inject_host();
     test_subs_formats();
     test_screen_card();
+    test_profiles();
+    test_update();
     test_datadirs();
     test_home_icon();
     test_webserver_start();

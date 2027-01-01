@@ -82,6 +82,7 @@ typedef struct {
     int text_effect;   /* 0 nenhum, 1 contorno, 2 sombra, 3 ambos */
     int qr;            /* 1 = mostrar o cartao com o QR code */
     char text_color[8]; /* "#RRGGBB", por omissão #FFFFFF */
+    char toast[128];   /* confirmacao no ecra, "" = nenhuma */
     char text[SHELLUI_IPC_MAX_TEXT];
 } ShelluiCue;
 

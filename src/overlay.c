@@ -30,6 +30,7 @@
 
 static int g_enabled = 0;
 static int g_qr = 0;
+static char g_toast[128] = "";
 static int g_visible = 0;
 static char g_current[OV_MAX_LINE_LEN * OV_MAX_LINES] = "";
 static unsigned long g_shows = 0, g_hides = 0;
@@ -70,6 +71,7 @@ static int ov_publish_ipc(const char *text, const OverlayStyle *style,
              (style && style->text_color[0]) ? style->text_color : "#FFFFFF");
     ov_scale_color(cue.text_color, style ? style->brightness : 100);
     cue.qr = g_qr;
+    snprintf(cue.toast, sizeof(cue.toast), "%s", g_toast);
     if (text) snprintf(cue.text, sizeof(cue.text), "%s", text);
     return shellui_ipc_write(&cue);
 }
@@ -337,6 +339,14 @@ void ov_set_qr(int on, const OverlayStyle *style) {
     log_msg("[overlay] cartao QR %s", on ? "mostrado" : "escondido");
     ov_publish_ipc(g_visible ? g_current : "",
                    g_have_style ? &g_current_style : style, g_visible);
+}
+
+void ov_set_toast(const char *text, const OverlayStyle *style) {
+    if (!g_enabled || (!text[0] && !g_toast[0])) return;
+    snprintf(g_toast, sizeof(g_toast), "%s", text);
+    ov_publish_ipc(g_visible ? g_current : "",
+                   g_have_style && g_visible ? &g_current_style : style,
+                   g_visible);
 }
 
 int ov_hide(void) {

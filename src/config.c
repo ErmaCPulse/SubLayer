@@ -134,7 +134,7 @@ int config_load(const char *path, SubConfig *cfg) {
     int iv; double dv; char sv[SUBLAYER_MAX_PATH];
     if (json_get_string(json, "active_subtitle", sv, sizeof(sv)) == 0)
         snprintf(cfg->active_subtitle, sizeof(cfg->active_subtitle), "%s", sv);
-    if (json_get_int(json, "delay_ms", &iv) == 0 && iv >= -10000 && iv <= 10000)
+    if (json_get_int(json, "delay_ms", &iv) == 0 && iv >= -60000 && iv <= 60000)
         cfg->delay_ms = iv;
     if (json_get_double(json, "fps_src", &dv) == 0 && dv >= 0 && dv <= 120)
         cfg->fps_src = dv;
@@ -222,7 +222,7 @@ int config_set_field(SubConfig *cfg, const char *key, const char *value) {
     }
     if (strcmp(key, "delay_ms") == 0) {
         iv = strtol(value, &end, 10);
-        if (end == value || iv < -10000 || iv > 10000) return -1;
+        if (end == value || iv < -60000 || iv > 60000) return -1;
         cfg->delay_ms = (int)iv; return 0;
     }
     if (strcmp(key, "fps_src") == 0) {
