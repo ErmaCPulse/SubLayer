@@ -1,5 +1,4 @@
-/* GPL-3.0. Ver update.h. O pedido HTTPS segue o exemplo http2_get do
- * ps5-payload-sdk (GPL-3.0). */
+/* GPL-3.0. Ver update.h. A descarga e feita por https.c. */
 #include "update.h"
 #include "common.h"
 #include "log.h"
@@ -121,52 +120,16 @@ int update_replace(const char *dir, int depth, const unsigned char *data, size_t
 }
 
 #ifdef SUBLAYER_PS5
-int sceNetPoolCreate(const char *, int, int);
-int sceNetPoolDestroy(int);
-int sceSslInit(size_t);
-int sceSslTerm(int);
-int sceHttp2Init(int, int, size_t, int);
-int sceHttp2Term(int);
-int sceHttp2CreateTemplate(int, const char *, int, int);
-int sceHttp2DeleteTemplate(int);
-int sceHttp2CreateRequestWithURL(int, const char *, const char *, uint64_t);
-int sceHttp2DeleteRequest(int);
-int sceHttp2SendRequest(int, const void *, size_t);
-int sceHttp2GetStatusCode(int, int *);
-int sceHttp2ReadData(int, void *, size_t);
-int sceHttp2SetAutoRedirect(int, int);
-int sceHttp2SetTimeOut(int, uint32_t);
+#include "https.h"
+#include "cacert_data.h"
 
-/* Bytes descarregados, ou -1. O certificado e verificado pela consola. */
+/* Bytes descarregados, ou -1. */
 static long download(const char *url, unsigned char *out, size_t max) {
-    int pool = -1, ssl = -1, http = -1, tmpl = -1, req = -1, status = 0, rc = 0;
-    long total = -1;
-    if ((pool = sceNetPoolCreate("sublayer-up", 32 * 1024, 0)) < 0 ||
-        (ssl = sceSslInit(256 * 1024)) < 0 ||
-        (http = sceHttp2Init(pool, ssl, 256 * 1024, 1)) < 0 ||
-        (tmpl = sceHttp2CreateTemplate(http, "SubLayer/" SUBLAYER_VERSION, 3, 1)) < 0)
-        goto out;
-    sceHttp2SetAutoRedirect(tmpl, 1); /* o GitHub redireciona o ficheiro */
-    sceHttp2SetTimeOut(tmpl, 20u * 1000u * 1000u);
-    if ((req = sceHttp2CreateRequestWithURL(tmpl, "GET", url, 0)) < 0 ||
-        (rc = sceHttp2SendRequest(req, NULL, 0)) != 0 ||
-        (rc = sceHttp2GetStatusCode(req, &status)) != 0 || status != 200)
-        goto out;
-    size_t got = 0;
-    int n = 0;
-    while (got < max && (n = sceHttp2ReadData(req, out + got, max - got)) > 0)
-        got += (size_t)n;
-    if (n == 0) total = (long)got;
-out:
-    if (total < 0)
-        log_msg("[update] descarga falhou (ssl %d, http %d, pedido %d, rc 0x%08x, estado %d)",
-                ssl, http, req, (unsigned)rc, status);
-    if (req >= 0) sceHttp2DeleteRequest(req);
-    if (tmpl >= 0) sceHttp2DeleteTemplate(tmpl);
-    if (http >= 0) sceHttp2Term(http);
-    if (ssl >= 0) sceSslTerm(ssl);
-    if (pool >= 0) sceNetPoolDestroy(pool);
-    return total;
+    char err[256] = "";
+    log_msg("[update] a descarregar %s", url);
+    long n = https_get(url, cacert_pem, sizeof(cacert_pem), out, max, err, sizeof(err));
+    if (n < 0) log_msg("[update] descarga falhou: %s", err);
+    return n;
 }
 #else
 /* Testes no PC: o "descarregado" e o ficheiro SUBLAYER_UPDATE_FILE. */

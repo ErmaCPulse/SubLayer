@@ -20,6 +20,10 @@ SRC_CORE = src/log.c src/config.c src/srt.c src/subs_formats.c src/screen_card.c
            src/datadirs.c src/home_icon.c src/home_bg.c \
            src/shellui_ipc.c src/shellui_scene.c src/shellui_detour.c \
            src/shellui_symbols.c src/shellui_inject.c src/profiles.c src/update.c
+MBED = build/mbedtls
+MBED_INC = -I$(MBED)/mbedtls-3.6.8/include
+MBED_LIBS = $(MBED)/ps5/library/libmbedtls.a $(MBED)/ps5/library/libmbedx509.a \
+            $(MBED)/ps5/library/libmbedcrypto.a
 SRC_HOST = $(SRC_CORE) src/webserver.c src/main.c
 SRC_SHELLUI_MODULE = src/shellui_module.c src/shellui_ipc.c src/shellui_scene.c \
                      src/shellui_detour.c src/shellui_symbols.c src/log.c
@@ -74,7 +78,13 @@ clean:
 # implementadas (por testar na consola); a importação de .srt da pen
 # também. Por isso o .elf NÃO deve ser dado como "pronto a usar" até
 # o renderer estar testado na consola.
-ps5: src/web_assets.h
+src/cacert_data.h: third_party/cacert/cacert.pem tools/embed_ca.py
+	python3 tools/embed_ca.py
+
+$(MBED)/ps5/library/libmbedtls.a: tools/build_mbedtls.sh
+	./tools/build_mbedtls.sh ps5
+
+ps5: src/web_assets.h src/cacert_data.h $(MBED)/ps5/library/libmbedtls.a
 	@SDK=""; \
 	for d in "$$PS5_PAYLOAD_SDK" "$$HOME/ps5-payload-sdk" /opt/ps5-payload-sdk; do \
 	  if [ -n "$$d" ] && [ -d "$$d" ]; then SDK="$$d"; break; fi; \
@@ -103,13 +113,13 @@ ps5: src/web_assets.h
 	python3 -c "import sys; d=open('build/ps5/sublayer_shellui.elf','rb').read(); out=['/* Gerado pelo Makefile a partir de build/ps5/sublayer_shellui.elf — nao editar. */','unsigned char shellui_module_embedded[] = {'] + [','.join(str(b) for b in d[i:i+16])+',' for i in range(0,len(d),16)] + ['};','unsigned int shellui_module_embedded_len = %d;' % len(d)]; open('build/ps5/shellui_module_embedded.h','w').write('\n'.join(out)+'\n')"; \
 	cp build/ps5/shellui_module_embedded.h src/shellui_module_embedded.h; \
 	"$$SDK/bin/prospero-clang" -std=c11 -Wall -O2 -DSUBLAYER_PS5 -DSUBLAYER_BUILD_ID=$${BID}ULL \
-	  -Isrc -o build/ps5/SubLayer.elf -lSceSystemService -lSceAppInstUtil -lSceSsl -lSceHttp2 \
+	  -Isrc -o build/ps5/SubLayer.elf -lSceSystemService -lSceAppInstUtil \
 	  src/log.c src/config.c src/srt.c src/subs_formats.c src/screen_card.c third_party/qrcodegen/qrcodegen.c src/sync.c src/firmware.c \
 	  src/position_reader.c src/overlay.c src/ps5_proc.c src/subs_import.c \
-	  src/datadirs.c src/home_icon.c src/home_bg.c src/profiles.c src/update.c \
+	  src/datadirs.c src/home_icon.c src/home_bg.c src/profiles.c src/update.c src/https.c \
 	  src/shellui_ipc.c src/shellui_scene.c src/shellui_detour.c \
 	  src/shellui_symbols.c src/shellui_inject.c \
-	  src/webserver.c src/main.c
+	  src/webserver.c src/main.c $(MBED_INC) $(MBED_LIBS)
 	echo "== .elf produzido =="; \
 	ls -lh build/ps5/SubLayer.elf build/ps5/sublayer_shellui.elf; \
 	file build/ps5/SubLayer.elf; \

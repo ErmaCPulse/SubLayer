@@ -21,11 +21,11 @@ Pre-release, for testing.
   the video. Subtitle choice, SubDL download, subtitle brightness and
   manual file upload from the phone also validated on 11.00
   (30 December 2026). The home-screen shortcut with the 4K background
-  and QR card also validated on 11.00 (30 December 2026). Versions 0.7
-  and 0.7c also tested on 11.00 (31 December 2026), with no failures
-  reported.
-- Updating from the menu (download and install) is experimental and has
-  not been tested on the console yet.
+  and QR card also validated on 11.00 (30 December 2026). Versions 0.7,
+  0.7c and 0.7d also tested on 11.00 (31 December 2026 to 1 January
+  2027), with no failures reported.
+- Updating from the menu (download and install) is experimental: the
+  download has not been tested on the console yet.
 - Real Blu-ray / 4K disc playback is not yet validated on any firmware
   (no disc-drive console was available during development). The
   brightness effect on an HDR disc is also unvalidated.
@@ -46,7 +46,8 @@ Pre-release, for testing.
 - On-screen confirmation when a setting is changed in the browser menu
   (except colour), and a live style preview in the menu.
 - Manual update check in the menu, with download and install from the
-  GitHub releases on request (experimental).
+  GitHub releases on request, with certificate and SHA-256 verification
+  (experimental).
 - Search for subtitles on the internet via SubDL (with your own free
   API key), or upload a subtitle file (or .zip) from your phone or PC.
 - Appearance: text size, colour, outline, shadow, normal/extra-bold,
@@ -69,7 +70,7 @@ Pre-release, for testing.
 
 ## Install
 
-1. Send `SubLayer-0.7c.elf` to the console with the Payload Manager, before starting the video and after running Kstuff.
+1. Send `SubLayer-0.7d.elf` to the console with the Payload Manager, before starting the video and after running Kstuff.
 2. On startup, the app shows its name and a QR code in the top-right
    corner for 10 seconds. Point your phone at it, or open
    `http://<PS5-IP>:8081` in a browser on the same network.
@@ -97,7 +98,7 @@ The file is updated with every release.
 
 ## Testing & feedback
 
-SubLayer 0.7c is a pre-release. Drawing, position reading and sync are
+SubLayer 0.7d is a pre-release. Drawing, position reading and sync are
 validated on firmware 11.00 with USB video files. Real Blu-ray / 4K disc
 playback is not yet validated on any firmware — please try it and report
 back.
@@ -115,7 +116,8 @@ video) and what happened.
 GPL-3.0 — see `LICENSE`. The overlay technique is based on onionHEN
 0.9.0, with additional reference to AniketosHEN and fps-monitor-panel;
 SubDL is used for internet subtitle search; the home-screen shortcut
-technique follows websrv and ps5-payload-manager. Full credits in
+technique follows websrv and ps5-payload-manager; update downloads use
+mbedTLS and the Mozilla CA list. Full credits in
 `THIRD_PARTY_LICENSES.md`.
 
 ## Disclaimer

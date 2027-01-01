@@ -72,3 +72,10 @@ SubLayer é distribuído sob a **GNU General Public License v3**
 (ver `LICENSE`). O código-fonte completo deste projeto está
 disponível com o projeto; qualquer redistribuição tem de manter
 esta licença, os avisos de copyright e este ficheiro de créditos.
+
+## mbedTLS e lista de autoridades da Mozilla (desde a 0.7d)
+
+- mbedTLS 3.6.8 (https://github.com/Mbed-TLS/mbedtls), Apache-2.0 ou
+  GPL-2.0-or-later (`third_party/mbedtls/LICENSE`). Ligado estaticamente;
+  o código é descarregado por `tools/build_mbedtls.sh`.
+- `third_party/cacert/cacert.pem`, de https://curl.se/ca/cacert.pem (MPL-2.0).
